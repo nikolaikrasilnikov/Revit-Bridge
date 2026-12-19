@@ -9,7 +9,9 @@ using System.Threading;
 using System.CodeDom.Compiler;
 using Microsoft.CSharp;
 #else
+#if !NETFX
 using System.Runtime.Loader;
+#endif
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -18,12 +20,12 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace RevitWorkspace {
     public sealed class CompiledScript {
         public MethodInfo Method;
-#if !LEGACY
+#if !LEGACY && !NETFX
         public AssemblyLoadContext Context;
 #endif
         public void Retire() {
             Method = null;
-#if !LEGACY
+#if !LEGACY && !NETFX
             if (Context != null) Context.Unload();
             Context = null;
 #endif
@@ -44,6 +46,24 @@ namespace RevitWorkspace {
         private static long hits, misses, evictions;
 #if !LEGACY
         private static MetadataReference[] references;
+#if NETFX
+        // .NET Framework has no collectible load contexts: each distinct script stays loaded until Revit exits.
+        // The 32-entry cache bounds recompilation; identical bodies reuse one assembly.
+        private static readonly string[] frameworkFiles = {
+            "mscorlib.dll", "System.dll", "System.Core.dll", "System.Xml.dll", "System.Xml.Linq.dll",
+            "System.Data.dll", "System.Numerics.dll", "System.Drawing.dll", "Microsoft.CSharp.dll", "Facades\\netstandard.dll" };
+        private static IEnumerable<string> PlatformReferences() {
+            string root = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+            foreach (string file in frameworkFiles) {
+                string full = Path.Combine(root, file);
+                if (File.Exists(full)) yield return full;
+            }
+        }
+#else
+        private static IEnumerable<string> PlatformReferences() {
+            string platform = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
+            return platform == null ? new string[0] : platform.Split(Path.PathSeparator);
+        }
         private sealed class ScriptContext : AssemblyLoadContext {
             public ScriptContext() : base(true) { }
             protected override Assembly Load(AssemblyName name) {
@@ -52,6 +72,7 @@ namespace RevitWorkspace {
                     AssemblyLoadContext.GetLoadContext(a) != this && !AssemblyLoadContext.GetLoadContext(a).IsCollectible);
             }
         }
+#endif
         private sealed class GuardRewriter : CSharpSyntaxRewriter {
             private readonly SemanticModel model;
             public GuardRewriter(SemanticModel semantic) { model = semantic; }
@@ -100,7 +121,7 @@ namespace RevitWorkspace {
             if (!Monitor.TryEnter(gate)) return new { preparing = true };
             try { return new { entries = cache.Count, capacity = Capacity, hits = hits, misses = misses,
                 evictions = evictions,
-#if LEGACY
+#if LEGACY || NETFX
                 collectible = false
 #else
                 collectible = true
@@ -134,8 +155,7 @@ namespace RevitWorkspace {
                 if (references == null) {
                     var paths = new HashSet<string>(apiPaths, StringComparer.OrdinalIgnoreCase);
                     paths.Add(typeof(ScriptScope).Assembly.Location);
-                    string platform = AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string;
-                    if (platform != null) foreach (string file in platform.Split(Path.PathSeparator)) paths.Add(file);
+                    foreach (string file in PlatformReferences()) paths.Add(file);
                     references = paths.Select(p => MetadataReference.CreateFromFile(p)).ToArray();
                 }
                 var tree = CSharpSyntaxTree.ParseText(source);
@@ -148,10 +168,14 @@ namespace RevitWorkspace {
                 using (var buffer = new MemoryStream()) {
                     var emitted = compilation.Emit(buffer);
                     if (!emitted.Success) throw new InvalidOperationException(string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString())));
+#if NETFX
+                    assembly = Assembly.Load(buffer.ToArray());
+#else
                     buffer.Position = 0;
                     var context = new ScriptContext();
                     try { assembly = context.LoadFromStream(buffer); script.Context = context; }
                     catch { context.Unload(); throw; }
+#endif
                 }
 #endif
                 script.Method = assembly.GetType("WorkspaceScript").GetMethod("Execute");

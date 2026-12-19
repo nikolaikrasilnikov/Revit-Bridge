@@ -14,10 +14,10 @@ using Autodesk.Revit.UI.Events;
 using System.Web.Script.Serialization;
 using Microsoft.CSharp;
 using System.CodeDom.Compiler;
+#elif NETFX
+using Newtonsoft.Json;
 #else
 using System.Text.Json;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 #endif
 
 namespace RevitWorkspace {
@@ -51,6 +51,10 @@ namespace RevitWorkspace {
         public string configurationPath { get; set; }
         public string viewId { get; set; }
         public bool disableSectionBox { get; set; }
+        public bool background { get; set; }
+        public string worksets { get; set; }
+        public string[] elementIds { get; set; }
+        public int pixelSize { get; set; }
     }
     public class Request {
         public string jobId { get; set; }
@@ -76,9 +80,17 @@ namespace RevitWorkspace {
         public long dispatchMs { get; set; }
     }
     public static class Json {
+#if NETFX
+        // Mirrors System.Text.Json defaults used by the net8 build: properties only, no loops, ISO dates.
+        private static readonly JsonSerializerSettings settings = new JsonSerializerSettings {
+            ReferenceLoopHandling = ReferenceLoopHandling.Error, MaxDepth = 64,
+            DateFormatHandling = DateFormatHandling.IsoDateFormat, DateParseHandling = DateParseHandling.None };
+#endif
         public static string Write(object value) {
 #if LEGACY
             return new JavaScriptSerializer { MaxJsonLength = 8000000 }.Serialize(value);
+#elif NETFX
+            return JsonConvert.SerializeObject(value, Formatting.None, settings);
 #else
             return JsonSerializer.Serialize(value, new JsonSerializerOptions { MaxDepth = 64 });
 #endif
@@ -86,6 +98,8 @@ namespace RevitWorkspace {
         public static T Read<T>(string text) {
 #if LEGACY
             return new JavaScriptSerializer { MaxJsonLength = 8000000 }.Deserialize<T>(text);
+#elif NETFX
+            return JsonConvert.DeserializeObject<T>(text, settings);
 #else
             return JsonSerializer.Deserialize<T>(text);
 #endif
@@ -109,8 +123,17 @@ namespace RevitWorkspace {
     }
 
     public class Bridge : IExternalApplication, IExternalEventHandler {
+        internal static Bridge Current { get; private set; }
         private Settings settings;
-        private string sessionId, sessionDir, version, startedUtc;
+        private string sessionId, sessionDir, version, startedUtc, packageRoot;
+        private PipeChannel pipeChannel;
+        internal string SessionId { get { return sessionId; } }
+        internal string BridgeVersion { get { return "0.9.0"; } }
+        internal string Runtime { get { return RuntimeName; } }
+        internal string WorkspaceRoot { get { return settings == null ? "" : settings.workspaceRoot; } }
+        internal string StateRoot { get { return settings == null ? "" : settings.stateRoot; } }
+        internal string PackageRoot { get { return packageRoot ?? ""; } }
+        internal string PipeName { get { return pipeChannel != null && pipeChannel.IsListening ? pipeChannel.PipeName : null; } }
         private readonly object gate = new object();
         private readonly object publishGate = new object(), logGate = new object();
         private Dictionary<Document, string> documentIds = new Dictionary<Document, string>();
@@ -133,7 +156,11 @@ namespace RevitWorkspace {
 
         public Result OnStartup(UIControlledApplication app) {
             try {
+#if NETFX
+                AssemblyResolver.Install(); // before any Roslyn type is touched
+#endif
                 string configPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "..", "..", "config.json"));
+                packageRoot = Path.GetDirectoryName(configPath);
                 settings = Json.Read<Settings>(File.ReadAllText(configPath));
                 settings.workspaceRoot = Path.GetFullPath(settings.workspaceRoot).TrimEnd(Path.DirectorySeparatorChar);
                 sessionId = Guid.NewGuid().ToString();
@@ -143,10 +170,19 @@ namespace RevitWorkspace {
                 startedUtc = Utc();
                 CodeCompiler.Initialize(new [] { typeof(Document).Assembly.Location, typeof(UIApplication).Assembly.Location });
                 externalEvent = ExternalEvent.Create(this);
+                Current = this;
                 app.Idling += OnIdle;
                 app.DialogBoxShowing += OnDialog;
                 app.ControlledApplication.FailuresProcessing += OnFailures;
-                Log("startup", new { version = version, pid = Process.GetCurrentProcess().Id });
+                try {
+                    pipeChannel = new PipeChannel(sessionId, sessionDir, version, BridgeVersion, Wake, (kind, data) => Log(kind, data));
+                    pipeChannel.Start();
+                } catch (Exception pipeEx) {
+                    Log("pipe_start_error", new { message = pipeEx.Message });
+                    pipeChannel = null;
+                }
+                RibbonUi.Install(app, (kind, data) => Log(kind, data));
+                Log("startup", new { version = version, pid = Process.GetCurrentProcess().Id, pipeName = PipeName });
                 Publish();
                 timer = new Timer(Tick, null, 1000, 1000);
                 watcher = new FileSystemWatcher(Path.Combine(sessionDir, "pending"), "*.json");
@@ -163,6 +199,7 @@ namespace RevitWorkspace {
         }
         public Result OnShutdown(UIControlledApplication app) {
             stopped = true;
+            if (pipeChannel != null) { pipeChannel.Dispose(); pipeChannel = null; }
             if (watcher != null) watcher.Dispose();
             if (timer != null) {
                 using (var done = new ManualResetEvent(false)) { timer.Dispose(done); done.WaitOne(2000); }
@@ -175,6 +212,11 @@ namespace RevitWorkspace {
             return Result.Succeeded;
         }
         private static string Utc() { return DateTime.UtcNow.ToString("o"); }
+#if NETFX
+        private const string RuntimeName = "net48";
+#else
+        private const string RuntimeName = "net8";
+#endif
         private void OnPending(object sender, FileSystemEventArgs e) { Wake(); }
         private void OnPendingRenamed(object sender, RenamedEventArgs e) { Wake(); }
         private void Wake() {
@@ -223,9 +265,11 @@ namespace RevitWorkspace {
                 sessionId = sessionId, pid = Process.GetCurrentProcess().Id, version = version,
                 startedUtc = startedUtc, heartbeatUtc = Utc(), lastUiIdleUtc = lastUiIdleUtc,
                 currentJobId = currentJobId, currentPhase = currentPhase, documents = documentSnapshot,
-                workflow = workflowSnapshot, compiler = CodeCompiler.Stats(), bridgeVersion = "0.7.0", guardFault = guardFault, metadataJobId = metadataJobId,
+                workflow = workflowSnapshot, compiler = CodeCompiler.Stats(), bridgeVersion = BridgeVersion, runtime = RuntimeName, guardFault = guardFault, metadataJobId = metadataJobId,
+                pipeName = PipeName, protocols = PipeName != null ? new[] { "pipe/1", "file/1" } : new[] { "file/1" }, readOnly = IsReadOnlyLocked(),
                 capabilities = new { atomicJobClaims = true, chunkWarningRollback = true, warningDiagnostics = true, warningDialogGroupRollback = true,
-                    guardedExecution = true, protectedQueries = true, apiCatalog = true, preservation = true, saveModel = true, ifcExport = true, authorizedWarningPolicy = true },
+                    guardedExecution = true, protectedQueries = true, apiCatalog = true, preservation = true, saveModel = true, ifcExport = true, authorizedWarningPolicy = true,
+                    backgroundOpen = true, worksetControl = true, namedPipe = PipeName != null, viewCapture = true, savedTools = true, readOnlyLock = true },
                 privateMemoryBytes = process.PrivateMemorySize64, workingSetBytes = process.WorkingSet64
                 };
                 }
@@ -385,7 +429,10 @@ namespace RevitWorkspace {
                 try { Snapshot(app); Publish(); } catch (Exception ex) { Log("snapshot_error", new { message = ex.Message }); }
             }
             // Keep the durable running marker if result serialization fails: outcome is then UNKNOWN, never a false rollback.
-            try { Json.Atomic(resultFile, outcome); }
+            try {
+                Json.Atomic(resultFile, outcome);
+                if (pipeChannel != null) pipeChannel.NotifyResult(jobId, Json.Write(outcome));
+            }
             catch (Exception ex) { Log("result_write_error", new { jobId = jobId, message = ex.Message }); }
         }
         private void Phase(string value) { lock (gate) currentPhase = value; }
@@ -404,8 +451,10 @@ namespace RevitWorkspace {
         private object Dispatch(UIApplication app, Request request, JobTimings timings) {
             var args = request.args ?? new Arguments();
             if (request.operation == "workflow") return workflow.Apply(args.action, args.workflowId, args.owner, args.ttlSeconds, DateTime.UtcNow);
-            bool readOnly = request.operation == "list_documents" || request.operation == "inspect_model" || request.operation == "warnings" || request.operation == "check_preservation" ||
+            bool readOnly = request.operation == "list_documents" || request.operation == "inspect_model" || request.operation == "warnings" || request.operation == "check_preservation" || request.operation == "capture_view" ||
                 (request.operation == "execute_code" && (args.transactionMode == "query" || args.transactionMode == "none"));
+            if (!readOnly && IsReadOnlyLocked() && (request.operation == "save_model" || (request.operation == "execute_code" && args.transactionMode == "transaction")))
+                throw new InvalidOperationException("MCP_READ_ONLY_LOCK: workstation read-only lock is enabled");
             if (!readOnly) workflow.Check(args.workflowId, DateTime.UtcNow);
             Phase(request.operation);
             if (request.operation == "list_documents") {
@@ -427,10 +476,12 @@ namespace RevitWorkspace {
             }
             if (request.operation == "open_model") {
                 string file = ModelPath(args.path);
-                if (args.mode != "normal" && args.mode != "detached_preserve_worksets") throw new ArgumentException("Unsupported open mode");
+                if (args.mode != "normal" && args.mode != "detached_preserve_worksets" && args.mode != "detached_discard_worksets") throw new ArgumentException("Unsupported open mode");
+                string worksets = string.IsNullOrEmpty(args.worksets) ? "default" : args.worksets;
+                if (worksets != "default" && worksets != "close_all") throw new ArgumentException("Unsupported worksets option; expected default or close_all");
                 foreach (Document opened in app.Application.Documents)
                     if (!opened.IsLinked && string.Equals(opened.PathName, file, StringComparison.OrdinalIgnoreCase))
-                        return new { alreadyOpen = true, document = DocInfo(opened, app) };
+                        return new { alreadyOpen = true, background = !(app.ActiveUIDocument != null && SameDocument(app.ActiveUIDocument.Document, opened)), worksets = worksets, document = DocInfo(opened, app) };
                 using (var info = BasicFileInfo.Extract(file)) {
                     int saved, current;
                     if (!int.TryParse(info.Format, out saved) || !int.TryParse(version, out current)) throw new InvalidOperationException("Cannot verify Revit file version");
@@ -441,8 +492,13 @@ namespace RevitWorkspace {
                 }
                 using (var options = new OpenOptions()) {
                     if (args.mode == "detached_preserve_worksets") options.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets;
-                    var doc = app.OpenAndActivateDocument(ModelPathUtils.ConvertUserVisiblePathToModelPath(file), options, false).Document;
-                    return new { alreadyOpen = false, document = DocInfo(doc, app), saved = false };
+                    else if (args.mode == "detached_discard_worksets") options.DetachFromCentralOption = DetachFromCentralOption.DetachAndDiscardWorksets;
+                    if (worksets == "close_all") options.SetOpenWorksetsConfiguration(new WorksetConfiguration(WorksetConfigurationOption.CloseAllWorksets));
+                    var modelPath = ModelPathUtils.ConvertUserVisiblePathToModelPath(file);
+                    Document doc = args.background
+                        ? app.Application.OpenDocumentFile(modelPath, options)
+                        : app.OpenAndActivateDocument(modelPath, options, false).Document;
+                    return new { alreadyOpen = false, background = args.background, worksets = worksets, document = DocInfo(doc, app), saved = false };
                 }
             }
             Document target = Target(app, args.documentId);
@@ -458,9 +514,15 @@ namespace RevitWorkspace {
             if (request.operation == "close_model") {
                 if (app.ActiveUIDocument != null && SameDocument(app.ActiveUIDocument.Document,target)) throw new InvalidOperationException("Cannot close the active UI document through this background operation");
                 if (target.IsModifiable) throw new InvalidOperationException("Document has an open transaction");
-                return new {documentId=args.documentId,closed=target.Close(false),saved=false};
+                bool closed = target.Close(false);
+                if (closed) {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+                return new {documentId=args.documentId,closed=closed,saved=false};
             }
             if (request.operation == "check_preservation") return Preservation.Check(target,args.preserveElements);
+            if (request.operation == "capture_view") return CaptureView.Capture(app, target, args, settings.workspaceRoot, sessionDir, request.jobId);
             if (request.operation == "warnings") {
                 int limit = Math.Max(1, Math.Min(500, args.limit));
                 var warnings = target.GetWarnings();
@@ -545,7 +607,71 @@ namespace RevitWorkspace {
                 } catch(Exception ex){outcome=new {sessionId=sessionId,jobId=request.jobId,status="failed",error=ex.Message,effectsMayHaveOccurred=false};}
                 finally{lock(gate)metadataJobId=null;}
                 Json.Atomic(Path.Combine(sessionDir,"results",request.jobId+".json"),outcome);
+                if (pipeChannel != null) pipeChannel.NotifyResult(request.jobId, Json.Write(outcome));
                 return;
+            }
+        }
+        internal bool IsReadOnlyLocked() {
+            if (settings == null || string.IsNullOrEmpty(settings.stateRoot)) return false;
+            try {
+                string file = Path.Combine(settings.stateRoot, "read-only.lock.json");
+                if (!File.Exists(file)) return false;
+                var state = Json.Read<ReadOnlyLockState>(File.ReadAllText(file));
+                return state != null && state.readOnly;
+            } catch { return false; }
+        }
+        internal void SetReadOnlyLock(bool enabled, string reason) {
+            if (settings == null || string.IsNullOrEmpty(settings.stateRoot)) return;
+            Directory.CreateDirectory(settings.stateRoot);
+            string file = Path.Combine(settings.stateRoot, "read-only.lock.json");
+            if (!enabled) {
+                if (File.Exists(file)) File.Delete(file);
+            } else {
+                Json.Atomic(file, new ReadOnlyLockState { readOnly = true, reason = reason ?? "Revit Ribbon", updatedUtc = Utc() });
+            }
+            Publish();
+        }
+        internal object ExecuteSavedToolLocal(UIApplication app, Document target, SavedToolItem tool, string[] parameters) {
+            string mode = string.IsNullOrEmpty(tool.transactionMode) ? "query" : tool.transactionMode;
+            if (mode == "transaction" && IsReadOnlyLocked()) throw new InvalidOperationException("MCP_READ_ONLY_LOCK: workstation read-only lock is enabled");
+            var prepared = CodeCompiler.Compile(tool.code);
+            string localJobId = Guid.NewGuid().ToString();
+            var guard = new ExecutionGuard(app, target, mode == "query", null, Id, (kind, data) => Log(kind, data), "MyTool " + tool.name);
+            object value = null;
+            managedDialogResponded = false;
+            managedWarningGuard = true;
+            try {
+                if (target.IsReadOnly) {
+                    value = prepared.Script.Method.Invoke(null, new object[] { app, target, parameters ?? new string[0] });
+                    guard.CloseScriptTransactions();
+                    value = CheckResult(value);
+                    guard.Finish(false);
+                } else using (var tx = new Transaction(target, "Revit Bridge: " + (tool.title ?? tool.name))) {
+                    try {
+                        tx.Start();
+                        var opts = tx.GetFailureHandlingOptions();
+                        opts.SetFailuresPreprocessor(guard);
+                        opts.SetClearAfterRollback(true);
+                        tx.SetFailureHandlingOptions(opts);
+                        value = prepared.Script.Method.Invoke(null, new object[] { app, target, parameters ?? new string[0] });
+                        if (guard.CloseScriptTransactions() > 0) throw new InvalidOperationException("MCP_TRANSACTION_LEFT_OPEN");
+                        value = CheckResult(value);
+                        var status = mode == "preview" ? tx.RollBack() : tx.Commit();
+                        if (managedDialogResponded) throw new InvalidOperationException("MCP_DIALOG_ROLLBACK");
+                        var expected = mode == "preview" ? TransactionStatus.RolledBack : TransactionStatus.Committed;
+                        if (status != expected) throw new InvalidOperationException(guard.WarningCount > 0 ? "MCP_WARNING_ROLLBACK" : "MCP_REVIT_FAILURE: " + status);
+                    } catch {
+                        guard.CloseScriptTransactions();
+                        if (tx.GetStatus() == TransactionStatus.Started) tx.RollBack();
+                        throw;
+                    }
+                }
+                if (!target.IsReadOnly) guard.Finish(mode == "transaction");
+                Log("saved_tool_local_completed", new { tool = tool.name, mode = mode }, localJobId);
+                return new { tool = tool.name, mode = mode, transactionStatus = guard.TargetStatus, value = value };
+            } finally {
+                guard.Dispose();
+                managedWarningGuard = false;
             }
         }
         private static object CheckResult(object result) {

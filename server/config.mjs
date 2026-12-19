@@ -13,8 +13,11 @@ export async function loadConfig(root) {
     if (typeof data[key] !== 'string' || !data[key].trim()) throw new Error(`Missing configuration: ${key}`);
     data[key] = path.resolve(root, data[key]);
   }
-  if (!Array.isArray(data.supportedVersions) || !data.supportedVersions.length || data.supportedVersions.some(y => !['2025', '2026'].includes(y))) {
-    throw new Error('supportedVersions must contain Revit 2025 and/or 2026');
+  if (Array.isArray(data.autodeskRoots)) {
+    data.autodeskRoots = data.autodeskRoots.filter(v => typeof v === 'string' && v.trim()).map(v => path.resolve(root, v));
+  }
+  if (!Array.isArray(data.supportedVersions) || !data.supportedVersions.length || data.supportedVersions.some(y => !['2021', '2022', '2023', '2024', '2025', '2026'].includes(y))) {
+    throw new Error('supportedVersions must contain supported Revit versions (2021-2026)');
   }
   return data;
 }

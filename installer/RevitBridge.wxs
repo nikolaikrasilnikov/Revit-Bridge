@@ -1,0 +1,31 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Revit Bridge MCP"
+    Manufacturer="Nikolai Krasilnikov (bim/dev)"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="8B7B2A3E-71B9-4D90-9A14-31E5A0C9F412"
+    Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Revit Bridge MCP is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="RevitBridge" />
+    </StandardDirectory>
+
+    <Feature Id="MainFeature" Title="Revit Bridge MCP" Level="1">
+      <Files Directory="INSTALLFOLDER" Include="$(var.StageDir)\**" />
+    </Feature>
+
+    <CustomAction
+      Id="RegisterAddins"
+      ExeCommand="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]installer\Install-RevitBridge.ps1&quot; -SkipBuild"
+      Directory="INSTALLFOLDER"
+      Execute="deferred"
+      Impersonate="yes"
+      Return="check" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RegisterAddins" After="InstallFiles" Condition="NOT Installed" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

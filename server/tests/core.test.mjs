@@ -208,3 +208,31 @@ test('older bridges cannot report a safe cancellation without shared claim suppo
   assert.equal(cancelled.cancellationAccepted,false);assert.equal(cancelled.status,'queued');
   assert.equal((await manager.job(sessionId,job.jobId)).status,'queued');
 });
+
+test('background and close_all workset open require bridge 0.8.0 capability', async t => {
+  const { manager, config, sessionId } = await fixture(t);
+  const model = path.join(config.workspaceRoot, 'bg_test.rvt');
+  await fs.writeFile(model, 'test');
+  // Normal open works without backgroundOpen capability
+  const normalJob = await manager.submit(sessionId, 'open_model', { path: 'bg_test.rvt', mode: 'normal', background: false, worksets: 'default' });
+  assert.equal(normalJob.status, 'queued');
+  // Background or close_all rejected on older bridge
+  await assert.rejects(
+    manager.submit(sessionId, 'open_model', { path: 'bg_test.rvt', mode: 'normal', background: true, worksets: 'default' }),
+    /bridge 0\.8\.0/
+  );
+  await assert.rejects(
+    manager.submit(sessionId, 'open_model', { path: 'bg_test.rvt', mode: 'detached_preserve_worksets', background: false, worksets: 'close_all' }),
+    /bridge 0\.8\.0/
+  );
+  // Succeeds when backgroundOpen capability is advertised
+  await atomicJson(path.join(manager.sessionDir(sessionId), 'session.json'), {
+    sessionId, pid: process.pid, heartbeatUtc: new Date().toISOString(),
+    bridgeVersion: '0.8.0', capabilities: { atomicJobClaims: true, backgroundOpen: true, worksetControl: true }
+  });
+  const bgJob = await manager.submit(sessionId, 'open_model', { path: 'bg_test.rvt', mode: 'detached_preserve_worksets', background: true, worksets: 'close_all' });
+  assert.equal(bgJob.status, 'queued');
+  const req = JSON.parse(await fs.readFile(path.join(manager.sessionDir(sessionId), 'pending', `${bgJob.jobId}.json`), 'utf8'));
+  assert.equal(req.args.background, true);
+  assert.equal(req.args.worksets, 'close_all');
+});

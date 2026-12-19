@@ -1,0 +1,27 @@
+{
+  "format": "revit-bridge-mcptools",
+  "schemaVersion": 1,
+  "packName": "model-qa-starter",
+  "description": "Starter read-only QA tools for Revit Bridge My Tools.",
+  "exportedUtc": "2026-12-19T08:30:00Z",
+  "tools": [
+    {
+      "name": "model_quick_summary",
+      "title": "Quick Model Summary",
+      "description": "Count levels, rooms, walls, doors, windows, and warnings in the active model.",
+      "transactionMode": "query",
+      "parameters": [],
+      "showOnRibbon": true,
+      "code": "var levels = new FilteredElementCollector(document).OfClass(typeof(Level)).GetElementCount();\nvar rooms = new FilteredElementCollector(document).OfCategory(BuiltInCategory.OST_Rooms).WhereElementIsNotElementType().GetElementCount();\nvar walls = new FilteredElementCollector(document).OfCategory(BuiltInCategory.OST_Walls).WhereElementIsNotElementType().GetElementCount();\nvar doors = new FilteredElementCollector(document).OfCategory(BuiltInCategory.OST_Doors).WhereElementIsNotElementType().GetElementCount();\nvar windows = new FilteredElementCollector(document).OfCategory(BuiltInCategory.OST_Windows).WhereElementIsNotElementType().GetElementCount();\nvar warnings = document.GetWarnings().Count;\nreturn new { title = document.Title, levels, rooms, walls, doors, windows, warnings };"
+    },
+    {
+      "name": "top_warning_groups",
+      "title": "Top Warning Groups",
+      "description": "List the top 10 most frequent warning types in the model.",
+      "transactionMode": "query",
+      "parameters": [],
+      "showOnRibbon": true,
+      "code": "var groups = document.GetWarnings()\n  .GroupBy(w => w.GetDescriptionText())\n  .Select(g => new { warning = g.Key, count = g.Count() })\n  .OrderByDescending(x => x.count)\n  .Take(10)\n  .ToArray();\nreturn new { totalWarnings = document.GetWarnings().Count, topGroups = groups };"
+    }
+  ]
+}

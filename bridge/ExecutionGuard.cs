@@ -181,11 +181,7 @@ namespace RevitWorkspace {
             return open;
         }
         private static ElementId ParseId(string id) {
-#if LEGACY
-            return new ElementId(int.Parse(id));
-#else
-            return new ElementId(long.Parse(id));
-#endif
+            return IdCompat.Parse(id);
         }
         private void Capture() {
             if (captured) return;

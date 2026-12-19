@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { pipeWake, pipeWaitResult } from './pipe.mjs';
 
 const execFileAsync = promisify(execFile);
 export async function startupDiagnostics(config, year) {
@@ -79,10 +80,13 @@ export async function modelPath(config, input) {
   return real;
 }
 export async function installations(config) {
+  const roots = Array.isArray(config.autodeskRoots) && config.autodeskRoots.length ? config.autodeskRoots : [config.autodeskRoot];
   const found = [];
   for (const year of config.supportedVersions) {
-    const executable = path.join(config.autodeskRoot, `Revit ${year}`, 'Revit.exe');
-    try { await fs.access(executable); found.push({ year, executable }); } catch { /* absent version */ }
+    for (const root of roots) {
+      const executable = path.join(root, `Revit ${year}`, 'Revit.exe');
+      try { await fs.access(executable); found.push({ year, executable }); break; } catch { /* absent version */ }
+    }
   }
   return found;
 }
@@ -119,6 +123,26 @@ export async function discoverModels(config, { query = '', offset = 0, limit = 1
 }
 export class Manager {
   constructor(config, packageRoot) { this.config = config; this.packageRoot = packageRoot; }
+  readOnlyLockPath() { return path.join(this.config.stateRoot, 'read-only.lock.json'); }
+  async getReadOnly() {
+    try {
+      const data = await readJson(this.readOnlyLockPath());
+      return { readOnly: Boolean(data?.readOnly), reason: data?.reason ?? null, updatedUtc: data?.updatedUtc ?? null };
+    } catch (error) {
+      if (error.code === 'ENOENT') return { readOnly: false, reason: null, updatedUtc: null };
+      throw error;
+    }
+  }
+  async setReadOnly(enabled, reason = 'MCP client') {
+    await fs.mkdir(this.config.stateRoot, { recursive: true });
+    if (!enabled) {
+      await fs.rm(this.readOnlyLockPath(), { force: true });
+      return { readOnly: false, reason, updatedUtc: new Date().toISOString() };
+    }
+    const payload = { readOnly: true, reason: String(reason || 'MCP client').slice(0, 200), updatedUtc: new Date().toISOString() };
+    await atomicJson(this.readOnlyLockPath(), payload);
+    return payload;
+  }
   sessionDir(id) { return path.join(this.config.stateRoot, 'sessions', validId(id)); }
   async session(id) {
     id = validId(id);
@@ -148,7 +172,7 @@ export class Manager {
     if (!session || !session.alive || !session.heartbeatFresh) throw new Error('Session is unavailable or heartbeat is stale. Discover sessions again; do not resubmit unfinished writes.');
     return session;
   }
-  async launch(year, newInstance = false) {
+  async launch(year, newInstance = false, minimized = false) {
     const install = (await installations(this.config)).find(i => i.year === year);
     if (!install) throw new Error(`Revit ${year} is not installed`);
     const connected = (await this.sessions()).filter(s => s.version === year && s.alive && s.heartbeatFresh);
@@ -164,7 +188,9 @@ export class Manager {
     await fs.access(manifest);
     const startedUtc = new Date().toISOString();
     const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    const launched = await execFileAsync(powershell, ['-NoProfile', '-NonInteractive', '-File', path.join(this.packageRoot, 'launch-revit.ps1'), '-Executable', install.executable],
+    const psArgs = ['-NoProfile', '-NonInteractive', '-File', path.join(this.packageRoot, 'launch-revit.ps1'), '-Executable', install.executable];
+    if (minimized) psArgs.push('-Minimized');
+    const launched = await execFileAsync(powershell, psArgs,
       { windowsHide: true, timeout: 20000 });
     const candidatePids = JSON.parse(launched.stdout).candidatePids;
     return { status: 'launch_requested', pid: candidatePids.length === 1 ? candidatePids[0] : null, candidatePids, year, startedUtc,
@@ -182,7 +208,22 @@ export class Manager {
         throw new Error('requestId already belongs to a different operation');
       return this.job(sessionId, requestId);
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    await this.requireSession(sessionId);
+    const session = await this.requireSession(sessionId);
+    const isWriteOp = operation === 'save_model' ||
+      (operation === 'execute_code' && args.transactionMode === 'transaction');
+    if (isWriteOp) {
+      const lock = await this.getReadOnly();
+      if (lock.readOnly) {
+        throw new Error(`Workstation read-only lock is active (${lock.reason || 'enabled'}). Disable read-only mode before running write operations.`);
+      }
+    }
+    if (operation === 'open_model' && (args.background === true || (args.worksets && args.worksets !== 'default'))) {
+      if (!session.capabilities?.backgroundOpen)
+        throw new Error('Background or workset-controlled open requires bridge 0.8.0; restart the upgraded Revit worker.');
+    }
+    if (operation === 'capture_view' && !session.capabilities?.viewCapture) {
+      throw new Error('View capture requires bridge 0.9.0; restart the upgraded Revit worker.');
+    }
     const request = { jobId: requestId, sessionId, operation, args, createdUtc: new Date().toISOString(),
       expiresUtc: new Date(Date.now() + 5 * 60_000).toISOString() };
     // Exclusive, durable reservation: duplicate submission is never executed twice, even across MCP processes.
@@ -197,7 +238,8 @@ export class Manager {
       return this.job(sessionId, requestId);
     } finally { await fs.rm(temporary, { force: true }); }
     await atomicJson(path.join(dir, 'pending', `${requestId}.json`), request);
-    return { sessionId, jobId: requestId, status: 'queued', operation };
+    void pipeWake(session);
+    return { sessionId, jobId: requestId, status: 'queued', operation, transport: session.pipeName ? 'pipe+file' : 'file' };
   }
   async job(sessionId, jobId) {
     sessionId = validId(sessionId); jobId = validId(jobId);
@@ -222,11 +264,19 @@ export class Manager {
   }
   async waitJob(sessionId, jobId, waitMs = 0) {
     const deadline = Date.now() + Math.max(0, Math.min(10000, waitMs));
-    let job;
-    do {
+    let job = await this.job(sessionId, jobId);
+    if (!['queued', 'running'].includes(job.status) || Date.now() >= deadline) return job;
+    const session = await this.session(sessionId).catch(() => null);
+    if (session?.alive && session?.heartbeatFresh && session?.pipeName) {
+      const pushed = await pipeWaitResult(session, jobId, deadline - Date.now());
+      if (pushed) return pushed;
       job = await this.job(sessionId, jobId);
       if (!['queued', 'running'].includes(job.status) || Date.now() >= deadline) return job;
+    }
+    do {
       await new Promise(resolve => setTimeout(resolve, Math.min(200, Math.max(1, deadline - Date.now()))));
+      job = await this.job(sessionId, jobId);
+      if (!['queued', 'running'].includes(job.status) || Date.now() >= deadline) return job;
     } while (true);
   }
   async cancel(sessionId, jobId) {

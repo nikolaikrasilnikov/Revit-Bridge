@@ -9,6 +9,7 @@ import {references} from './safety.mjs';
 import { lifecycleSubmit } from './lifecycle.mjs';
 import { warningAuthorization } from './warning-policy.mjs';
 import { runCodeMode } from './code-mode.mjs';
+import { SavedToolsStore } from './saved-tools.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const config = await loadConfig(root);
@@ -19,7 +20,8 @@ const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio
 const { z } = require('zod');
 const manager = new Manager(config, root);
 const batches = new BatchManager(manager);
-const server = new McpServer({ name: 'revit-bridge', version: '0.2.0' });
+const savedTools = new SavedToolsStore(config);
+const server = new McpServer({ name: 'revit-bridge', version: '0.3.0' });
 const sessionId = z.string().uuid().describe('Exact session UUID returned by revit_sessions; never infer it from year');
 const requestId = z.string().uuid().optional().describe('Stable UUID for deduplicating a retried submission. Reuse only for the identical request.');
 const documentId = z.string().uuid().describe('Exact document ID from list_documents in this session. Never substitute the active document.');
@@ -53,9 +55,9 @@ tool('revit_models', 'Find local RVT files under the configured workspace folder
   query: z.string().optional(), offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(500).default(100),
   includeBackups: z.boolean().default(false)
 }, args => discoverModels(config, args));
-tool('revit_launch', 'Launch or reuse a Revit year. newInstance=true explicitly starts a separate worker process for independent models. Do not open the same writable model in two workers. Poll revit_sessions for readiness.', {
-  year: z.enum(config.supportedVersions), newInstance: z.boolean().default(false)
-}, args => manager.launch(args.year, args.newInstance));
+tool('revit_launch', 'Launch or reuse a Revit year. newInstance=true explicitly starts a separate worker process for independent models. minimized=true launches the worker window minimized without stealing focus. Do not open the same writable model in two workers. Poll revit_sessions for readiness.', {
+  year: z.enum(config.supportedVersions), newInstance: z.boolean().default(false), minimized: z.boolean().default(false)
+}, args => manager.launch(args.year, args.newInstance, args.minimized));
 tool('revit_sessions', 'List available Revit sessions. Include unavailable history only for diagnostics. Separate processes can run in parallel; each process serializes API jobs.', {
   includeUnavailable: z.boolean().default(false)
 }, args => manager.sessions(args));
@@ -70,10 +72,12 @@ tool('revit_new_model', 'Create a new unsaved background project in an explicit 
 tool('revit_inspect_model', 'Read BasicFileInfo without opening a model: saved year and central/worksharing status. Poll revit_job.', {
   sessionId, requestId, path: z.string()
 }, a => manager.submit(a.sessionId, 'inspect_model', { path: a.path }, a.requestId));
-tool('revit_open_model', 'Queue opening an RVT from the workspace. Exact year required by default; upgrade must be explicit. Central models require detached mode. Never saves or syncs the model. Poll revit_job.', {
+tool('revit_open_model', 'Queue opening an RVT from the workspace. Exact year required by default; upgrade must be explicit. Central models require detached mode. background=true opens via Application.OpenDocumentFile without UI views/VRAM and allows revit_close_model afterwards (requires bridge 0.8.0). worksets="close_all" skips loading worksets on workshared models to save RAM. Never saves or syncs the model. Poll revit_job.', {
   sessionId, requestId, workflowId, path: z.string(), allowUpgrade: z.boolean().default(false),
-  mode: z.enum(['normal', 'detached_preserve_worksets']).default('normal')
-}, a => manager.submit(a.sessionId, 'open_model', { path: a.path, allowUpgrade: a.allowUpgrade, mode: a.mode, workflowId: a.workflowId }, a.requestId));
+  mode: z.enum(['normal', 'detached_preserve_worksets', 'detached_discard_worksets']).default('normal'),
+  background: z.boolean().default(false),
+  worksets: z.enum(['default', 'close_all']).default('default')
+}, a => manager.submit(a.sessionId, 'open_model', { path: a.path, allowUpgrade: a.allowUpgrade, mode: a.mode, background: a.background, worksets: a.worksets, workflowId: a.workflowId }, a.requestId));
 tool('revit_warnings', 'Queue warning analysis for an explicit document: grouped failure GUIDs, descriptions, severity and affected element IDs. Poll revit_job. No model changes.', {
   sessionId, requestId, workflowId, documentId, offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(500).default(100)
 }, a => manager.submit(a.sessionId, 'warnings', { documentId: a.documentId, offset: a.offset, limit: a.limit, workflowId: a.workflowId }, a.requestId));
@@ -147,8 +151,66 @@ tool('revit_batch_results','Read per-chunk IDs, transaction status, timings and 
 tool('revit_batch_checkpoint','Read a confirmed finished batch preservation checkpoint (ID+UniqueId) from disk. Page all elements and pass them as preserveElements to a later preview or batch. Unknown or failed preservation is refused. No Revit API calls.',{
   sessionId,batchId:z.string().uuid(),offset:z.number().int().min(0).default(0),limit:z.number().int().min(1).max(1000).default(1000)
 },a=>batches.checkpoint(a.sessionId,a.batchId,a.offset,a.limit));
-expose('revit_tools', 'Discover the 28 Revit operations available inside Code Mode. Search descriptions/names and retrieve exact JSON input schemas before calling revit.call(name,args). Operations are the same guarded handlers as the full MCP toolset.', {
-  query: z.string().max(200).default(''), offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(28).default(5)
+tool('revit_capture_view', 'Export a PNG visual snapshot of a graphical view (or isolated elements inside a view) without modifying or saving the RVT. Temporary isolation is always rolled back. Returns PNG path, dimensions/bytes and SHA256. Requires bridge 0.9.0.', {
+  sessionId, requestId, documentId,
+  viewId: z.string().regex(/^\d{1,19}$/).optional().describe('Explicit graphical view or sheet ElementId; defaults to active view or {3D}'),
+  elementIds: z.array(z.string().regex(/^\d{1,19}$/)).max(2000).default([]).describe('Optional ElementIds to temporarily isolate before capture'),
+  pixelSize: z.number().int().min(320).max(3840).default(1280),
+  path: z.string().optional().describe('Optional .png output path inside workspace; defaults to session captures folder'),
+  overwrite: z.boolean().default(false)
+}, a => manager.submit(a.sessionId, 'capture_view', {
+  documentId: a.documentId, viewId: a.viewId, elementIds: a.elementIds, pixelSize: a.pixelSize, path: a.path, overwrite: a.overwrite
+}, a.requestId));
+tool('revit_set_read_only', 'Read or toggle the workstation-wide read-only lock shared with the Revit Bridge ribbon. When enabled, all MCP model writes and saves are refused.', {
+  enabled: z.boolean().optional().describe('Omit to inspect current read-only state; true enables lock, false disables lock'),
+  reason: z.string().max(200).optional()
+}, a => a.enabled === undefined ? manager.getReadOnly() : manager.setReadOnly(a.enabled, a.reason));
+tool('revit_save_tool', 'Save or update a reusable C# procedure in My Tools so it can be run by name via MCP or directly from the Revit Bridge ribbon.', {
+  name: z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/),
+  title: z.string().min(1).max(80).optional(),
+  description: z.string().max(500).default(''),
+  code: z.string().min(1).max(200000),
+  transactionMode: z.enum(['query', 'transaction', 'preview']).default('query'),
+  parameters: z.array(z.object({
+    name: z.string().min(1).max(64),
+    description: z.string().max(200).default(''),
+    defaultValue: z.string().max(500).default('')
+  })).max(32).default([]),
+  pack: z.string().max(64).optional(),
+  showOnRibbon: z.boolean().default(true)
+}, a => savedTools.save(a));
+tool('revit_list_tools', 'List saved C# tools stored in My Tools. Filter by search query or pack name. No Revit API call.', {
+  query: z.string().max(200).default(''),
+  pack: z.string().max(64).default('')
+}, a => savedTools.list(a));
+tool('revit_get_tool', 'Read the full definition and C# source code of one saved tool by name. No Revit API call.', {
+  name: z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/)
+}, a => savedTools.get(a.name));
+tool('revit_run_tool', 'Run a saved C# tool by name against an explicit document through the exact same guarded execution pipeline (compiler guards, preservation, warning policy, durable job IDs). Poll revit_job.', {
+  sessionId, requestId, workflowId, documentId,
+  name: z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/),
+  parameters: z.array(z.string()).default([]),
+  preserveElements,
+  transactionMode: z.enum(['query', 'transaction', 'preview']).optional(),
+  warningPolicy: z.enum(['rollback', 'allow_warnings']).default('rollback'),
+  warningApproval: z.string().min(1).max(2000).optional()
+}, a => savedTools.run(manager, a));
+tool('revit_delete_tool', 'Delete a saved C# tool by name from My Tools.', {
+  name: z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/)
+}, a => savedTools.remove(a.name));
+tool('revit_export_pack', 'Export saved C# tools into a shareable .mcptools.json team pack inside workspace.', {
+  packName: z.string().min(1).max(64),
+  description: z.string().max(500).default(''),
+  toolNames: z.array(z.string().min(1).max(64)).default([]),
+  path: z.string().min(1),
+  overwrite: z.boolean().default(false)
+}, a => savedTools.exportPack(a));
+tool('revit_import_pack', 'Import a .mcptools.json team tool pack from workspace into My Tools. Validates and stores definitions only; never executes code during import.', {
+  path: z.string().min(1),
+  overwrite: z.boolean().default(false)
+}, a => savedTools.importPack(a));
+expose('revit_tools', 'Discover the Revit operations available inside Code Mode. Search descriptions/names and retrieve exact JSON input schemas before calling revit.call(name,args). Operations are the same guarded handlers as the full MCP toolset.', {
+  query: z.string().max(200).default(''), offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(50).default(5)
 }, ({ query, offset, limit }) => {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = [...operations.values()].filter(t => terms.every(q => `${t.name} ${t.description}`.toLowerCase().includes(q)));

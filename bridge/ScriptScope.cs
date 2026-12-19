@@ -21,6 +21,30 @@ namespace RevitWorkspace {
         public static T BlockOperation<T>(string operation) { BlockOperation(operation); return default(T); }
     }
 
+    internal static class IdCompat {
+        internal static long Value(ElementId id) {
+#if LEGACY || LEGACY_ELEMENTID
+            return id.IntegerValue;
+#else
+            return id.Value;
+#endif
+        }
+        internal static ElementId Create(long id) {
+#if LEGACY || LEGACY_ELEMENTID
+            return new ElementId(checked((int)id));
+#else
+            return new ElementId(id);
+#endif
+        }
+        internal static ElementId Parse(string id) {
+#if LEGACY || LEGACY_ELEMENTID
+            return new ElementId(int.Parse(id));
+#else
+            return new ElementId(long.Parse(id));
+#endif
+        }
+    }
+
     public class ElementReference {
         public string id { get; set; }
         public string uniqueId { get; set; }
@@ -46,11 +70,7 @@ namespace RevitWorkspace {
             var missing = new List<string>(); var replaced = new List<string>();
             int missingCount = 0, replacedCount = 0;
             foreach (var item in references) {
-#if LEGACY
-                var element = document.GetElement(new ElementId(int.Parse(item.id)));
-#else
-                var element = document.GetElement(new ElementId(long.Parse(item.id)));
-#endif
+                var element = document.GetElement(IdCompat.Parse(item.id));
                 if (element == null) { missingCount++; if (missing.Count < 50) missing.Add(item.id); }
                 else if (element.UniqueId != item.uniqueId) { replacedCount++; if (replaced.Count < 50) replaced.Add(item.id); }
             }

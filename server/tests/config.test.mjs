@@ -22,5 +22,7 @@ test('invalid JSON and unsupported versions are not silently accepted', async t 
   await fs.writeFile(file,'{broken');
   await assert.rejects(loadConfig(root),SyntaxError);
   await fs.writeFile(file,JSON.stringify({workspaceRoot:'.',stateRoot:'.',autodeskRoot:'.',supportedVersions:['2021']}));
-  await assert.rejects(loadConfig(root),/2025/);
+  assert.deepEqual((await loadConfig(root)).supportedVersions, ['2021']);
+  await fs.writeFile(file,JSON.stringify({workspaceRoot:'.',stateRoot:'.',autodeskRoot:'.',supportedVersions:['2019']}));
+  await assert.rejects(loadConfig(root),/2021-2026/);
 });

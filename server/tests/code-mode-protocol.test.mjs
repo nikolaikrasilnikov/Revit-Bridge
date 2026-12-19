@@ -17,8 +17,8 @@ test('Default MCP surface discovers operations and executes JS through stdio', a
   const search = JSON.parse((await client.callTool({ name: 'revit_tools', arguments: { query: 'revit_query' } })).content[0].text);
   assert.equal(search.total, 1); assert.ok(search.operations[0].inputSchema.required.includes('documentId'));
   assert.equal(search.operations[0].inputSchema.properties.code.type, 'string');
-  const all = JSON.parse((await client.callTool({ name: 'revit_tools', arguments: { limit: 28 } })).content[0].text);
-  assert.equal(all.total, 28);
+  const all = JSON.parse((await client.callTool({ name: 'revit_tools', arguments: { limit: 50 } })).content[0].text);
+  assert.equal(all.total, 37);
   const result = await client.callTool({ name: 'revit_code_mode', arguments: { code: 'const s=await revit.call("revit_sessions",{}); return {count:s.length};' } });
   assert.ok(!result.isError); const data = JSON.parse(result.content[0].text);
   assert.equal(data.status, 'completed'); assert.equal(typeof data.value.count, 'number');
@@ -26,8 +26,8 @@ test('Default MCP surface discovers operations and executes JS through stdio', a
   assert.equal(bad.isError, true);
 });
 
-test('Full MCP surface retains the original 28 operations plus Code Mode', async t => {
+test('Full MCP surface retains all 37 operations plus Code Mode', async t => {
   const client = await connect(t, 'full');
   const names = (await client.listTools()).tools.map(t => t.name);
-  assert.equal(names.length, 30); assert.ok(names.includes('revit_execute_code')); assert.ok(names.includes('revit_code_mode'));
+  assert.equal(names.length, 39); assert.ok(names.includes('revit_execute_code')); assert.ok(names.includes('revit_capture_view')); assert.ok(names.includes('revit_save_tool')); assert.ok(names.includes('revit_code_mode'));
 });
