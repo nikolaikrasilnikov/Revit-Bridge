@@ -11,7 +11,8 @@ import { SavedToolsStore } from '../saved-tools.mjs';
 import { connectClient, disconnectClient, listClients } from '../connect-ai.mjs';
 
 async function mkEnv(t, capabilities = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'revit-v09-'));
+  // Windows TEMP can use an 8.3 short alias (e.g. RUNNER~1); canonicalize so containment checks match.
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'revit-v09-')));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const workspaceRoot = path.join(root, 'WORK');
   const stateRoot = path.join(root, 'state');
@@ -168,7 +169,7 @@ test('SavedToolsStore saves, runs through guarded execute_code, exports and impo
 });
 
 test('connect-ai lists, connects, and disconnects JSON and TOML MCP clients cleanly', async t => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'revit-connect-'));
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'revit-connect-')));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const serverScript = path.join(root, 'server.mjs');
   await fs.writeFile(serverScript, '// stub');
