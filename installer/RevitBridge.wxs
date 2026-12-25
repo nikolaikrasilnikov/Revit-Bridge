@@ -1,0 +1,91 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?if $(var.InstallScope) = perMachine ?>
+    <?define UpgradeCode = "4C91F6D2-3E8A-4B75-9D12-7F6A3C8B2E19" ?>
+    <?define RegRoot = "HKLM" ?>
+    <?define EnvSystem = "yes" ?>
+    <?define CaImpersonate = "no" ?>
+    <?define PathComponentGuid = "E1D7A4B9-52F8-4C31-8A96-2B4E9D7C1F03" ?>
+  <?elseif $(var.InstallScope) = perUser ?>
+    <?define UpgradeCode = "8B7B2A3E-71B9-4D90-9A14-31E5A0C9F412" ?>
+    <?define RegRoot = "HKCU" ?>
+    <?define EnvSystem = "no" ?>
+    <?define CaImpersonate = "yes" ?>
+    <?define PathComponentGuid = "A7F3C2E8-91D4-4B60-8E25-6C1D8F4A9B02" ?>
+  <?else ?>
+    <?error InstallScope must be 'perUser' or 'perMachine'. ?>
+  <?endif ?>
+
+  <Package
+    Name="Revit Bridge MCP"
+    Manufacturer="Nikolai Krasilnikov (bim/dev)"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="$(var.UpgradeCode)"
+    Scope="$(var.InstallScope)"
+    InstallerVersion="500">
+
+    <SummaryInformation Description="Revit Bridge MCP Server and Autodesk Revit 2021-2027 Add-in ($(var.InstallScope))" />
+
+    <MajorUpgrade
+      DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+      AllowSameVersionUpgrades="yes" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPCOMMENTS" Value="Zero-dependency Rust MCP server and C# Autodesk Revit 2021-2027 bridge add-in" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/bimdevopen/revit-bridge-rs" />
+
+    <?if $(var.InstallScope) = perMachine ?>
+      <StandardDirectory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="RevitBridge" />
+      </StandardDirectory>
+    <?else ?>
+      <StandardDirectory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLFOLDER" Name="RevitBridge" />
+      </StandardDirectory>
+    <?endif ?>
+
+    <Component Id="PathEnvComponent" Directory="INSTALLFOLDER" Guid="$(var.PathComponentGuid)">
+      <RegistryValue
+        Root="$(var.RegRoot)"
+        Key="Software\RevitBridgeMCP"
+        Name="InstallDir"
+        Type="string"
+        Value="[INSTALLFOLDER]"
+        KeyPath="yes" />
+      <Environment
+        Id="RevitBridgePath"
+        Name="PATH"
+        Value="[INSTALLFOLDER]"
+        Permanent="no"
+        Part="last"
+        Action="set"
+        System="$(var.EnvSystem)" />
+    </Component>
+
+    <Feature Id="MainFeature" Title="Revit Bridge MCP" Level="1">
+      <Files Directory="INSTALLFOLDER" Include="$(var.StageDir)\**" />
+      <ComponentRef Id="PathEnvComponent" />
+    </Feature>
+
+    <CustomAction
+      Id="RegisterRevitAddins"
+      Directory="INSTALLFOLDER"
+      ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]installer\Register-RevitAddins.ps1&quot; -InstallDir &quot;[INSTALLFOLDER].&quot; -Scope $(var.InstallScope)"
+      Execute="deferred"
+      Impersonate="$(var.CaImpersonate)"
+      Return="check" />
+
+    <CustomAction
+      Id="UnregisterRevitAddins"
+      Directory="INSTALLFOLDER"
+      ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]installer\Register-RevitAddins.ps1&quot; -InstallDir &quot;[INSTALLFOLDER].&quot; -Scope $(var.InstallScope) -Remove"
+      Execute="deferred"
+      Impersonate="$(var.CaImpersonate)"
+      Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RegisterRevitAddins" After="InstallFiles" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="UnregisterRevitAddins" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

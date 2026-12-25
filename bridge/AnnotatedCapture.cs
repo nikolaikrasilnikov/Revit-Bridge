@@ -235,6 +235,17 @@ namespace RevitWorkspace {
                 view.CropBoxActive = true;
                 view.CropBox = newCrop;
                 try { view.CropBoxVisible = false; } catch { }
+                try {
+                    var pAnn = view.get_Parameter(BuiltInParameter.VIEWER_ANNOTATION_CROP_ACTIVE);
+                    if (pAnn != null && !pAnn.IsReadOnly) pAnn.Set(1);
+                    var cropMgr = view.GetCropRegionShapeManager();
+                    if (cropMgr != null) {
+                        cropMgr.LeftAnnotationCropOffset = 0.02;
+                        cropMgr.RightAnnotationCropOffset = 0.02;
+                        cropMgr.TopAnnotationCropOffset = 0.02;
+                        cropMgr.BottomAnnotationCropOffset = 0.02;
+                    }
+                } catch { }
             }
         }
 
@@ -376,20 +387,67 @@ namespace RevitWorkspace {
             }
         }
 
+        private static WpfRect DetectContentBounds(BitmapImage sourceBitmap) {
+            int width = sourceBitmap.PixelWidth;
+            int height = sourceBitmap.PixelHeight;
+            try {
+                var bgra = new FormatConvertedBitmap(sourceBitmap, PixelFormats.Bgra32, null, 0);
+                int stride = width * 4;
+                byte[] pixels = new byte[stride * height];
+                bgra.CopyPixels(pixels, stride, 0);
+
+                int minX = width, minY = height, maxX = -1, maxY = -1;
+                // Sample every 2nd pixel for speed (~2ms on 1440px bitmap)
+                for (int y = 0; y < height; y += 2) {
+                    int row = y * stride;
+                    for (int x = 0; x < width; x += 2) {
+                        int idx = row + x * 4;
+                        byte b = pixels[idx];
+                        byte g = pixels[idx + 1];
+                        byte r = pixels[idx + 2];
+                        byte a = pixels[idx + 3];
+                        if (a > 10 && (r < 248 || g < 248 || b < 248)) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+                if (maxX > minX + 32 && maxY > minY + 32) {
+                    return new WpfRect(minX, minY, maxX - minX, maxY - minY);
+                }
+            } catch { }
+            return new WpfRect(0, 0, width, height);
+        }
+
+        private static string Truncate(string s, int maxChars) {
+            if (string.IsNullOrEmpty(s) || s.Length <= maxChars) return s ?? "";
+            return s.Substring(0, Math.Max(1, maxChars - 1)) + "…";
+        }
+
         private static List<object> RenderMarkersAndSave(
             string pngPath,
             BitmapImage sourceBitmap,
             List<MarkerCandidate> candidates,
-            ProjectionContext projection) {
+            ProjectionContext projection,
+            string viewName,
+            bool showLegend,
+            out int outWidth,
+            out int outHeight) {
 
             int width = sourceBitmap.PixelWidth;
             int height = sourceBitmap.PixelHeight;
+            var contentRect = DetectContentBounds(sourceBitmap);
             var legend = new List<object>();
 
-            double fontSize = Math.Max(14.0, Math.Min(38.0, Math.Max(width, height) / 55.0));
+            double refDim = Math.Max(width, height);
+            double fontSize = Math.Max(15.0, Math.Min(40.0, refDim / 50.0));
             double padX = Math.Round(fontSize * 0.55);
-            double padY = Math.Round(fontSize * 0.25);
+            double padY = Math.Round(fontSize * 0.24);
             var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+            var regularFace = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            var monoFace = new Typeface(new FontFamily("Cascadia Mono, Consolas, Courier New"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
             var placedRects = new List<WpfRect>();
             var drawItems = new List<Tuple<MarkerCandidate, string, WpfPoint, WpfRect, WpfFormattedText, Brush>>();
@@ -397,7 +455,6 @@ namespace RevitWorkspace {
             foreach (var cand in candidates) {
                 double u, v;
                 if (!ProjectToNormalized(projection, cand.WorldCenter, out u, out v)) {
-                    // Fallback deterministic grid placement if projection unavailable
                     int idx = cand.Index - 1;
                     u = 0.08 + (idx % 10) * 0.09;
                     v = 0.08 + (idx / 10) * 0.12;
@@ -419,8 +476,9 @@ namespace RevitWorkspace {
                 double pillW = Math.Max(ft.Width + padX * 2.0, fontSize * 1.9);
                 double pillH = ft.Height + padY * 2.0;
 
-                double anchorX = u * width;
-                double anchorY = v * height;
+                // Map normalized [0..1] onto actual rendered non-white content bounds for crisp alignment
+                double anchorX = contentRect.X + u * contentRect.Width;
+                double anchorY = contentRect.Y + v * contentRect.Height;
                 WpfRect chosen = PlaceWithoutOverlap(anchorX, anchorY, pillW, pillH, width, height, placedRects);
                 placedRects.Add(chosen);
 
@@ -440,15 +498,29 @@ namespace RevitWorkspace {
                 });
             }
 
+            // Compute Studio Legend Footer height (bim/dev DESIGN.md dark palette)
+            double footerFont = Math.Max(13.0, Math.Min(20.0, width / 82.0));
+            double footerPadX = Math.Round(footerFont * 1.35);
+            double footerHeaderH = Math.Round(footerFont * 2.5);
+            double rowH = Math.Round(footerFont * 1.95);
+            int cols = width >= 1200 ? 3 : (width >= 760 ? 2 : 1);
+            int rows = showLegend && candidates.Count > 0 ? (int)Math.Ceiling(candidates.Count / (double)cols) : 0;
+            int footerH = showLegend && candidates.Count > 0
+                ? (int)Math.Round(footerHeaderH + rows * rowH + footerFont * 1.1)
+                : 0;
+
+            outWidth = width;
+            outHeight = height + footerH;
+
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen()) {
                 dc.DrawImage(sourceBitmap, new WpfRect(0, 0, width, height));
 
-                var shadowBrush = new SolidColorBrush(WpfColor.FromArgb(110, 0, 0, 0));
+                var shadowBrush = new SolidColorBrush(WpfColor.FromArgb(120, 0, 0, 0));
                 shadowBrush.Freeze();
-                var haloPen = new Pen(Brushes.White, 2.2);
+                var haloPen = new Pen(Brushes.White, Math.Max(2.2, fontSize * 0.11));
                 haloPen.Freeze();
-                var leaderOuterPen = new Pen(Brushes.White, 3.0);
+                var leaderOuterPen = new Pen(Brushes.White, Math.Max(3.2, fontSize * 0.16));
                 leaderOuterPen.Freeze();
 
                 foreach (var item in drawItems) {
@@ -459,15 +531,15 @@ namespace RevitWorkspace {
 
                     var fillBrush = new SolidColorBrush(cand.WpfColor);
                     fillBrush.Freeze();
-                    var leaderInnerPen = new Pen(fillBrush, 1.5);
+                    var leaderInnerPen = new Pen(fillBrush, Math.Max(1.6, fontSize * 0.08));
                     leaderInnerPen.Freeze();
 
                     var pillCenter = new WpfPoint(rect.X + rect.Width * 0.5, rect.Y + rect.Height * 0.5);
                     double dist = Math.Sqrt(Math.Pow(pillCenter.X - anchor.X, 2) + Math.Pow(pillCenter.Y - anchor.Y, 2));
-                    if (dist > rect.Height * 0.75) {
+                    if (dist > rect.Height * 0.7) {
                         dc.DrawLine(leaderOuterPen, anchor, pillCenter);
                         dc.DrawLine(leaderInnerPen, anchor, pillCenter);
-                        dc.DrawEllipse(fillBrush, haloPen, anchor, 3.5, 3.5);
+                        dc.DrawEllipse(fillBrush, haloPen, anchor, Math.Max(3.5, fontSize * 0.18), Math.Max(3.5, fontSize * 0.18));
                     }
 
                     double radius = rect.Height * 0.5;
@@ -480,9 +552,97 @@ namespace RevitWorkspace {
                         rect.Y + (rect.Height - ft.Height) * 0.5);
                     dc.DrawText(ft, textOrigin);
                 }
+
+                // Draw Studio Legend Footer cleanly below the drawing (never obscures geometry)
+                if (footerH > 0) {
+                    var shellBrush = new SolidColorBrush(WpfColor.FromRgb(0x1E, 0x22, 0x29)); shellBrush.Freeze();
+                    var surfaceBrush = new SolidColorBrush(WpfColor.FromRgb(0x25, 0x2A, 0x33)); surfaceBrush.Freeze();
+                    var linePen = new Pen(new SolidColorBrush(WpfColor.FromRgb(0x34, 0x3B, 0x48)), 1.5); linePen.Freeze();
+                    var inkBrush = new SolidColorBrush(WpfColor.FromRgb(0xD8, 0xDD, 0xE6)); inkBrush.Freeze();
+                    var mutedBrush = new SolidColorBrush(WpfColor.FromRgb(0xA6, 0xAE, 0xBA)); mutedBrush.Freeze();
+
+                    dc.DrawRectangle(shellBrush, null, new WpfRect(0, height, width, footerH));
+                    dc.DrawLine(linePen, new WpfPoint(0, height + 0.75), new WpfPoint(width, height + 0.75));
+
+                    // Footer header: view title + group chips
+                    var titleText = new WpfFormattedText(
+                        "Revit Bridge · " + Truncate(viewName, 48),
+                        CultureInfo.InvariantCulture,
+                        FlowDirection.LeftToRight,
+                        typeface,
+                        footerFont,
+                        inkBrush,
+                        1.0);
+                    dc.DrawText(titleText, new WpfPoint(footerPadX, height + (footerHeaderH - titleText.Height) * 0.5));
+
+                    var groups = candidates
+                        .GroupBy(c => c.Group)
+                        .Select(g => new { Label = g.Key, Color = g.First().WpfColor, Count = g.Count() })
+                        .ToList();
+                    double chipRight = width - footerPadX;
+                    for (int gi = groups.Count - 1; gi >= 0; gi--) {
+                        var grp = groups[gi];
+                        var grpText = new WpfFormattedText(
+                            string.Format(CultureInfo.InvariantCulture, "{0} ({1})", Truncate(grp.Label, 24), grp.Count),
+                            CultureInfo.InvariantCulture,
+                            FlowDirection.LeftToRight,
+                            regularFace,
+                            footerFont * 0.88,
+                            inkBrush,
+                            1.0);
+                        double dotR = footerFont * 0.30;
+                        double chipW = dotR * 2 + footerFont * 1.4 + grpText.Width;
+                        double chipH = footerFont * 1.55;
+                        double chipX = chipRight - chipW;
+                        double chipY = height + (footerHeaderH - chipH) * 0.5;
+                        if (chipX > footerPadX + titleText.Width + 16) {
+                            dc.DrawRoundedRectangle(surfaceBrush, linePen, new WpfRect(chipX, chipY, chipW, chipH), chipH * 0.5, chipH * 0.5);
+                            var dotBrush = new SolidColorBrush(grp.Color); dotBrush.Freeze();
+                            dc.DrawEllipse(dotBrush, null, new WpfPoint(chipX + footerFont * 0.65, chipY + chipH * 0.5), dotR, dotR);
+                            dc.DrawText(grpText, new WpfPoint(chipX + footerFont * 1.15, chipY + (chipH - grpText.Height) * 0.5));
+                            chipRight = chipX - 10;
+                        }
+                    }
+
+                    dc.DrawLine(linePen, new WpfPoint(footerPadX, height + footerHeaderH), new WpfPoint(width - footerPadX, height + footerHeaderH));
+
+                    double colW = (width - footerPadX * 2.0) / cols;
+                    double gridTop = height + footerHeaderH + footerFont * 0.45;
+                    int maxNameChars = cols == 3 ? 26 : (cols == 2 ? 38 : 64);
+
+                    for (int i = 0; i < candidates.Count; i++) {
+                        var cand = candidates[i];
+                        int col = i % cols;
+                        int row = i / cols;
+                        double cellX = footerPadX + col * colW;
+                        double cellY = gridTop + row * rowH;
+
+                        string badgeTag = "#" + cand.Index;
+                        double lum = 0.299 * cand.WpfColor.R + 0.587 * cand.WpfColor.G + 0.114 * cand.WpfColor.B;
+                        Brush bTextBrush = lum > 186 ? Brushes.Black : Brushes.White;
+                        var bFt = new WpfFormattedText(badgeTag, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, footerFont * 0.82, bTextBrush, 1.0);
+                        double bW = Math.Max(bFt.Width + footerFont * 0.75, footerFont * 1.9);
+                        double bH = footerFont * 1.35;
+                        var bFill = new SolidColorBrush(cand.WpfColor); bFill.Freeze();
+                        var bRect = new WpfRect(cellX, cellY + (rowH - bH) * 0.5, bW, bH);
+                        dc.DrawRoundedRectangle(bFill, null, bRect, bH * 0.5, bH * 0.5);
+                        dc.DrawText(bFt, new WpfPoint(bRect.X + (bW - bFt.Width) * 0.5, bRect.Y + (bH - bFt.Height) * 0.5));
+
+                        string labelMain = Truncate(string.IsNullOrWhiteSpace(cand.Name) ? (cand.Category ?? "Element") : cand.Name, maxNameChars);
+                        var nameFt = new WpfFormattedText(labelMain, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, regularFace, footerFont * 0.86, inkBrush, 1.0);
+                        double textX = bRect.Right + footerFont * 0.55;
+                        dc.DrawText(nameFt, new WpfPoint(textX, cellY + (rowH - nameFt.Height) * 0.5));
+
+                        var idFt = new WpfFormattedText("ID " + cand.ElementId, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, monoFace, footerFont * 0.76, mutedBrush, 1.0);
+                        double idX = textX + nameFt.Width + footerFont * 0.5;
+                        if (idX + idFt.Width < cellX + colW - 8) {
+                            dc.DrawText(idFt, new WpfPoint(idX, cellY + (rowH - idFt.Height) * 0.5));
+                        }
+                    }
+                }
             }
 
-            var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            var rtb = new RenderTargetBitmap(outWidth, outHeight, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(visual);
             rtb.Freeze();
 
@@ -638,17 +798,31 @@ namespace RevitWorkspace {
                             ElementId solidFillId = highlightEntries.Count > 0 ? FindSolidFillPatternId(doc) : null;
 
                             if (args.dimOthers && highlightEntries.Count > 0) {
-                                var dimOgs = new OverrideGraphicSettings();
+                                var dimModelOgs = new OverrideGraphicSettings();
                                 var gray = new RevitColor(185, 185, 185);
-                                dimOgs.SetSurfaceTransparency(75);
-                                dimOgs.SetHalftone(true);
-                                dimOgs.SetProjectionLineColor(gray);
-                                dimOgs.SetCutLineColor(gray);
+                                dimModelOgs.SetSurfaceTransparency(75);
+                                dimModelOgs.SetHalftone(true);
+                                dimModelOgs.SetProjectionLineColor(gray);
+                                dimModelOgs.SetCutLineColor(gray);
+
+                                var dimAnnotOgs = new OverrideGraphicSettings();
+                                var softAnnotGray = new RevitColor(175, 175, 175);
+                                dimAnnotOgs.SetHalftone(true);
+                                dimAnnotOgs.SetProjectionLineColor(softAnnotGray);
+
+                                long gridsCatId = (long)BuiltInCategory.OST_Grids;
+                                long levelsCatId = (long)BuiltInCategory.OST_Levels;
 
                                 foreach (Element el in new FilteredElementCollector(doc, view.Id).WhereElementIsNotElementType()) {
-                                    if (el.Category == null || el.Category.CategoryType != CategoryType.Model) continue;
+                                    if (el.Category == null) continue;
                                     if (highlightedSet.Contains(IdCompat.Value(el.Id))) continue;
-                                    try { view.SetElementOverrides(el.Id, dimOgs); } catch { }
+                                    if (el.Category.CategoryType == CategoryType.Model) {
+                                        try { view.SetElementOverrides(el.Id, dimModelOgs); } catch { }
+                                    } else if (el.Category.CategoryType == CategoryType.Annotation) {
+                                        long cid = IdCompat.Value(el.Category.Id);
+                                        if (cid == gridsCatId || cid == levelsCatId) continue;
+                                        try { view.SetElementOverrides(el.Id, dimAnnotOgs); } catch { }
+                                    }
                                 }
                             }
 
@@ -686,6 +860,14 @@ namespace RevitWorkspace {
                             doc.Regenerate();
 
                             if (args.markers && markerCandidates.Count > 0) {
+                                // Refresh centers after autoZoom so markers align with the framed view geometry
+                                foreach (var cand in markerCandidates) {
+                                    var el = doc.GetElement(IdCompat.Parse(cand.ElementId));
+                                    if (el != null) {
+                                        var fresh = ElementWorldCenter(el, view);
+                                        if (fresh != null) cand.WorldCenter = fresh;
+                                    }
+                                }
                                 projection = CaptureProjection(doc, view, allHighlightIds);
                             }
 
@@ -711,9 +893,10 @@ namespace RevitWorkspace {
                 int width = bmp.PixelWidth;
                 int height = bmp.PixelHeight;
                 List<object> legend = new List<object>();
+                bool drawLegend = args.showLegend ?? true;
 
                 if (args.markers && markerCandidates.Count > 0) {
-                    legend = RenderMarkersAndSave(outputPath, bmp, markerCandidates, projection ?? new ProjectionContext());
+                    legend = RenderMarkersAndSave(outputPath, bmp, markerCandidates, projection ?? new ProjectionContext(), view.Name, drawLegend, out width, out height);
                 } else if (markerCandidates.Count > 0) {
                     foreach (var cand in markerCandidates) {
                         legend.Add(new {

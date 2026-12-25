@@ -198,10 +198,11 @@ fn test_auto_generated_dts_matches_catalog_and_saves_tokens() {
     assert!(dts.contains("function modelSummary("));
     assert!(dts.contains("function spatialQuery("));
     assert!(dts.contains("function captureView("));
-    assert!(dts.contains("highlight?: string[]"));
+    assert!(dts.contains("highlight?: { ids: string[]; color?: string; label?: string }[]"));
     assert!(dts.contains("dimOthers?: boolean"));
     assert!(dts.contains("autoZoom?: boolean"));
-    assert!(dts.contains("markers?: CaptureMarker[]"));
+    assert!(dts.contains("markers?: boolean"));
+    assert!(dts.contains("showLegend?: boolean"));
     assert!(dts.contains("returnImage?: boolean"));
     assert!(dts.contains("function confirmStatus("));
 

@@ -69,6 +69,7 @@ namespace RevitWorkspace {
         public bool dimOthers { get; set; }
         public bool autoZoom { get; set; }
         public bool markers { get; set; }
+        public bool? showLegend { get; set; }
     }
     public class Request {
         public string jobId { get; set; }

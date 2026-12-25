@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Windows x64 Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract release version
+        id: meta
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v', 'V')
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Releasing tag=$tag version=$ver"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust tests
+        run: cargo test --workspace
+
+      - name: Build Rust MCP server (release)
+        run: cargo build --release --bin revit-bridge
+
+      - name: Setup .NET 8 and .NET 10 SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Run Roslyn security sandbox tests (27/27)
+        run: dotnet run --project tests/roslyn-sandbox/RoslynSandboxTests.csproj -c Release
+
+      - name: Install WiX v5 CLI
+        run: dotnet tool install --tool-path .local/wix-tool wix --version 5.0.2
+
+      - name: Build Revit 2021-2027 add-ins and MSI installers
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File installer/build-msi.ps1 `
+            -Version "${{ steps.meta.outputs.version }}" `
+            -SkipRustBuild
+
+      - name: Assemble release assets and SHA256SUMS.txt
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $relDir = "dist/release"
+          New-Item -ItemType Directory -Path $relDir -Force | Out-Null
+
+          $perUser = "RevitBridge-v$ver-x64-PerUser.msi"
+          $perMachine = "RevitBridge-v$ver-x64-PerMachine.msi"
+          $standaloneExe = "revit-bridge-v$ver-win-x64.exe"
+
+          Copy-Item "dist/msi/$perUser" "$relDir/$perUser" -Force
+          Copy-Item "dist/msi/$perMachine" "$relDir/$perMachine" -Force
+          Copy-Item "target/release/revit-bridge.exe" "$relDir/$standaloneExe" -Force
+
+          $lines = @($perUser, $perMachine, $standaloneExe) | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath "$relDir/$_" -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $_"
+          }
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Resolve-Path $relDir).Path "SHA256SUMS.txt"),
+            (($lines -join "`n") + "`n"),
+            $utf8NoBom
+          )
+          Get-Content "$relDir/SHA256SUMS.txt"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Revit Bridge MCP ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/release/RevitBridge-v${{ steps.meta.outputs.version }}-x64-PerUser.msi
+            dist/release/RevitBridge-v${{ steps.meta.outputs.version }}-x64-PerMachine.msi
+            dist/release/revit-bridge-v${{ steps.meta.outputs.version }}-win-x64.exe
+            dist/release/SHA256SUMS.txt
