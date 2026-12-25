@@ -278,9 +278,7 @@ namespace RevitWorkspace {
                 .Take(60)
                 .Select(kv => new {
                     name = kv.Value.Key,
-                    builtInCategory = Enum.IsDefined(typeof(BuiltInCategory), checked((int)kv.Key))
-                        ? ((BuiltInCategory)checked((int)kv.Key)).ToString()
-                        : kv.Key.ToString(),
+                    builtInCategory = FormatBuiltInCategory(kv.Key),
                     count = kv.Value.Value
                 })
                 .ToArray();
@@ -533,9 +531,9 @@ namespace RevitWorkspace {
                 ElementId found = null;
                 BuiltInCategory bic;
                 if (Enum.TryParse<BuiltInCategory>(key, true, out bic)) {
-                    found = IdCompat.Create((int)bic);
+                    found = new ElementId(bic);
                 } else if (Enum.TryParse<BuiltInCategory>("OST_" + key.Replace(" ", ""), true, out bic)) {
-                    found = IdCompat.Create((int)bic);
+                    found = new ElementId(bic);
                 } else if (nameLookup.TryGetValue(key, out ElementId byName)) {
                     found = byName;
                 }
@@ -557,6 +555,7 @@ namespace RevitWorkspace {
         private static object ToAnalyticalPrimitive(Document doc, Element el, List<GridInfo> grids, Dictionary<long, string> levelCache) {
             string id = IdCompat.Value(el.Id).ToString();
             string cat = el.Category != null ? el.Category.Name : null;
+            string builtInCategory = el.Category != null ? FormatBuiltInCategory(IdCompat.Value(el.Category.Id)) : null;
             string type = ElementTypeName(doc, el);
             string level = ResolveLevelName(doc, el, levelCache);
             var bb = el.get_BoundingBox(null);
@@ -593,6 +592,7 @@ namespace RevitWorkspace {
                 return new {
                     id = id,
                     cat = cat,
+                    builtInCategory = builtInCategory,
                     type = type,
                     level = level,
                     startMm = startMm,
@@ -610,6 +610,7 @@ namespace RevitWorkspace {
                 return new {
                     id = id,
                     cat = cat,
+                    builtInCategory = builtInCategory,
                     type = type,
                     level = level,
                     ptMm = center != null ? Pt3Mm(center) : null,
@@ -622,12 +623,25 @@ namespace RevitWorkspace {
             return new {
                 id = id,
                 cat = cat,
+                builtInCategory = builtInCategory,
                 type = type,
                 level = level,
                 bboxMm = BboxMm(bb),
                 areaM2 = ElementAreaM2(el),
                 nearestGrid = grid
             };
+        }
+
+        private static string FormatBuiltInCategory(long rawId) {
+#if LEGACY_ELEMENTID
+            if (rawId >= int.MinValue && rawId <= int.MaxValue && Enum.IsDefined(typeof(BuiltInCategory), (int)rawId))
+                return ((BuiltInCategory)(int)rawId).ToString();
+            return rawId.ToString();
+#else
+            return Enum.IsDefined(typeof(BuiltInCategory), rawId)
+                ? ((BuiltInCategory)rawId).ToString()
+                : rawId.ToString();
+#endif
         }
     }
 }

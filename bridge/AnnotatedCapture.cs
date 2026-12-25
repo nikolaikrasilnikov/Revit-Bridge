@@ -386,7 +386,7 @@ namespace RevitWorkspace {
             int height = sourceBitmap.PixelHeight;
             var legend = new List<object>();
 
-            double fontSize = Math.Max(12.0, Math.Min(22.0, width / 65.0));
+            double fontSize = Math.Max(14.0, Math.Min(38.0, Math.Max(width, height) / 55.0));
             double padX = Math.Round(fontSize * 0.55);
             double padY = Math.Round(fontSize * 0.25);
             var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);

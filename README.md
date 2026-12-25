@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2025--11--25-blue.svg)](docs/ARCHITECTURE.md)
 [![Rust MCP Core](https://img.shields.io/badge/MCP%20Core-Rust%20%2B%20QuickJS%20(1.48%20MB)-orange.svg)](docs/BENCHMARK.md)
-[![Revit](https://img.shields.io/badge/Autodesk%20Revit-2021--2026-informational.svg)](bridge/RevitWorkspaceBridge.csproj)
+[![Revit](https://img.shields.io/badge/Autodesk%20Revit-2021--2027-informational.svg)](bridge/RevitWorkspaceBridge.csproj)
 
-A **zero-dependency, 1.48 MB native Rust MCP server** paired with a **Roslyn-sandboxed C# Autodesk Revit add-in** (Revit 2021–2026). Built around **Code Mode 2.0** (typed `.d.ts` orchestration in an embedded QuickJS isolate), **3-Level 3D Spatial Understanding** (Scene Graph in millimeters + Navisworks-style Annotated Capture), and **7-layer Defense-in-Depth security**.
+A **zero-dependency, 1.48 MB native Rust MCP server** paired with a **Roslyn-sandboxed C# Autodesk Revit add-in** (Revit 2021–2027: `net48` / `net8.0-windows` / `net10.0-windows`). Built around **Code Mode 2.0** (typed `.d.ts` orchestration in an embedded QuickJS isolate), **3-Level 3D Spatial Understanding** (Scene Graph in millimeters + Navisworks-style Annotated Capture), and **7-layer Defense-in-Depth security**.
 
 > **Zero external runtimes required.** No Node.js, no Python, no `.NET SDK` on the user's machine. Zero telemetry, 100% local.
 
@@ -75,8 +75,9 @@ cargo build --release
 .\target\release\revit-bridge.exe clients connect claude-code
 .\target\release\revit-bridge.exe clients connect cursor
 
-# 4. Run Roslyn Security Sandbox tests (27/27) & build Revit add-in
+# 4. Run Roslyn Security Sandbox tests (27/27) & build Revit add-ins (2021-2027)
 dotnet run --project tests\roslyn-sandbox\RoslynSandboxTests.csproj -c Release
+dotnet build bridge\RevitWorkspaceBridge.csproj -c Release -p:RevitYear=2027
 dotnet build bridge\RevitWorkspaceBridge.csproj -c Release -p:RevitYear=2025
 dotnet build bridge\RevitWorkspaceBridge.csproj -c Release -p:RevitYear=2024
 ```

@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2025--11--25-blue.svg)](docs/ARCHITECTURE.md)
 [![Rust MCP Core](https://img.shields.io/badge/MCP%20Core-Rust%20%2B%20QuickJS%20(1.48%20MB)-orange.svg)](docs/BENCHMARK.md)
-[![Revit](https://img.shields.io/badge/Autodesk%20Revit-2021--2026-informational.svg)](bridge/RevitWorkspaceBridge.csproj)
+[![Revit](https://img.shields.io/badge/Autodesk%20Revit-2021--2027-informational.svg)](bridge/RevitWorkspaceBridge.csproj)
 
-**Единый нативный MCP-сервер на Rust весом `1.48 МБ` без внешних зависимостей** в связке с **защищённой Roslyn-песочницей C#-надстройкой для Autodesk Revit (2021–2026)**. Построен вокруг **Code Mode 2.0** (типизированный `.d.ts` в изолированном QuickJS), **3-уровневого понимания 3D-модели** (Scene Graph в миллиметрах + инженерная визуализация в стиле Navisworks) и **7 слоёв безопасности**.
+**Единый нативный MCP-сервер на Rust весом `1.48 МБ` без внешних зависимостей** в связке с **защищённой Roslyn-песочницей C#-надстройкой для Autodesk Revit (2021–2027: `net48` / `net8.0-windows` / `net10.0-windows`)**. Построен вокруг **Code Mode 2.0** (типизированный `.d.ts` в изолированном QuickJS), **3-уровневого понимания 3D-модели** (Scene Graph в миллиметрах + инженерная визуализация в стиле Navisworks) и **7 слоёв безопасности**.
 
 > **Ноль внешних рантаймов у пользователя:** не нужен Node.js, не нужен Python, не нужен `.NET SDK`. 0 телеметрии, 100% локально, лицензия **MIT**.
 
@@ -73,8 +73,9 @@ cargo build --release
 .\target\release\revit-bridge.exe clients connect claude-code
 .\target\release\revit-bridge.exe clients connect cursor
 
-# 4. Тесты Roslyn Security Sandbox (27/27) и сборка C#-аддина
+# 4. Тесты Roslyn Security Sandbox (27/27) и сборка C#-аддина (2021-2027)
 dotnet run --project tests\roslyn-sandbox\RoslynSandboxTests.csproj -c Release
+dotnet build bridge\RevitWorkspaceBridge.csproj -c Release -p:RevitYear=2027
 dotnet build bridge\RevitWorkspaceBridge.csproj -c Release -p:RevitYear=2025
 dotnet build bridge\RevitWorkspaceBridge.csproj -c Release -p:RevitYear=2024
 ```

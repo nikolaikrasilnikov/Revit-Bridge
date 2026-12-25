@@ -26,10 +26,12 @@ fn default_autodesk_roots() -> Vec<PathBuf> {
 fn default_supported_versions() -> Vec<String> {
     vec![
         "2021".into(),
+        "2022".into(),
         "2023".into(),
         "2024".into(),
         "2025".into(),
         "2026".into(),
+        "2027".into(),
     ]
 }
 

@@ -228,6 +228,8 @@ namespace RevitWorkspace {
         private static string Utc() { return DateTime.UtcNow.ToString("o"); }
 #if NETFX
         private const string RuntimeName = "net48";
+#elif NET10_0_OR_GREATER
+        private const string RuntimeName = "net10";
 #else
         private const string RuntimeName = "net8";
 #endif

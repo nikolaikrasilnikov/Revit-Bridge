@@ -904,6 +904,16 @@ impl RevitManager {
                 }));
             }
         }
+        cmd.stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+            const DETACHED_PROCESS: u32 = 0x0000_0008;
+            cmd.creation_flags(CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS);
+        }
         let child = cmd
             .spawn()
             .map_err(|e| format!("Failed to launch {exe}: {e}"))?;
@@ -1369,7 +1379,12 @@ impl OperationDispatcher for RevitManager {
             }
             "revit_capture_view" => {
                 let sid = req_str(&args, "sessionId")?;
-                let payload = strip_meta_keys(&obj);
+                let mut payload = strip_meta_keys(&obj);
+                if let Some(m) = payload.as_object_mut() {
+                    m.entry("pixelSize").or_insert_with(|| json!(1280));
+                    m.entry("overwrite").or_insert_with(|| json!(false));
+                    m.entry("elementIds").or_insert_with(|| json!([]));
+                }
                 self.submit(sid, "capture_view", payload, req_id)
             }
             "revit_query" => {
@@ -1377,6 +1392,8 @@ impl OperationDispatcher for RevitManager {
                 let mut payload = strip_meta_keys(&obj);
                 if let Some(m) = payload.as_object_mut() {
                     m.insert("transactionMode".into(), json!("query"));
+                    m.entry("parameters").or_insert_with(|| json!([]));
+                    m.entry("preserveElements").or_insert_with(|| json!([]));
                 }
                 self.submit(sid, "execute_code", payload, req_id)
             }
@@ -1386,6 +1403,9 @@ impl OperationDispatcher for RevitManager {
                 if let Some(m) = payload.as_object_mut() {
                     m.entry("transactionMode")
                         .or_insert_with(|| json!("transaction"));
+                    m.entry("parameters").or_insert_with(|| json!([]));
+                    m.entry("preserveElements").or_insert_with(|| json!([]));
+                    m.entry("warningPolicy").or_insert_with(|| json!("rollback"));
                 }
                 self.submit(sid, "execute_code", payload, req_id)
             }
@@ -1407,7 +1427,14 @@ impl OperationDispatcher for RevitManager {
             }
             "revit_open_model" => {
                 let sid = req_str(&args, "sessionId")?;
-                self.submit(sid, "open_model", strip_meta_keys(&obj), req_id)
+                let mut payload = strip_meta_keys(&obj);
+                if let Some(m) = payload.as_object_mut() {
+                    m.entry("mode").or_insert_with(|| json!("normal"));
+                    m.entry("worksets").or_insert_with(|| json!("default"));
+                    m.entry("allowUpgrade").or_insert_with(|| json!(false));
+                    m.entry("background").or_insert_with(|| json!(false));
+                }
+                self.submit(sid, "open_model", payload, req_id)
             }
             "revit_save_model" => {
                 if obj.get("authorizeSave").and_then(Value::as_bool) != Some(true) {

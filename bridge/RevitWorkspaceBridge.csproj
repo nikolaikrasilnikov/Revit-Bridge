@@ -2,8 +2,9 @@
   <PropertyGroup>
     <RevitYear Condition="'$(RevitYear)' == ''">2025</RevitYear>
     <RevitRoot Condition="'$(RevitRoot)' == ''">C:\Program Files\Autodesk\Revit $(RevitYear)</RevitRoot>
-    <!-- Revit 2021-2024 run on .NET Framework 4.8; 2025/2026 on .NET 8. -->
+    <!-- Revit 2021-2024 run on .NET Framework 4.8; 2025-2026 on .NET 8; 2027+ on .NET 10. -->
     <IsNetFx Condition="'$(RevitYear)' &lt; '2025'">true</IsNetFx>
+    <IsNet10 Condition="'$(RevitYear)' &gt;= '2027'">true</IsNet10>
     <IsLegacyElementId Condition="'$(RevitYear)' &lt; '2024'">true</IsLegacyElementId>
     <HasLocalRevitApi Condition="Exists('$(RevitRoot)\RevitAPI.dll')">true</HasLocalRevitApi>
     <HasLocalNewtonsoft Condition="Exists('$(RevitRoot)\NewtonSoft.Json.dll')">true</HasLocalNewtonsoft>
@@ -13,15 +14,22 @@
     <RevitApiPackageVersion Condition="'$(RevitYear)' == '2024'">2024.3.60</RevitApiPackageVersion>
     <RevitApiPackageVersion Condition="'$(RevitYear)' == '2025'">2025.4.60</RevitApiPackageVersion>
     <RevitApiPackageVersion Condition="'$(RevitYear)' == '2026'">2026.4.10</RevitApiPackageVersion>
+    <RevitApiPackageVersion Condition="'$(RevitYear)' == '2027'">2027.4.0</RevitApiPackageVersion>
     <AssemblyName>RevitWorkspaceBridge</AssemblyName>
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(IsNetFx)' != 'true'">
+  <PropertyGroup Condition="'$(IsNetFx)' != 'true' And '$(IsNet10)' != 'true'">
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(IsNet10)' == 'true'">
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
   <PropertyGroup Condition="'$(IsNetFx)' == 'true'">
     <TargetFramework>net48</TargetFramework>
@@ -59,8 +67,8 @@
     <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitApiPackageVersion)" ExcludeAssets="runtime" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsNetFx)' != 'true'">
-    <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(MSBuildSDKsPath)\..\Roslyn\bincore\Microsoft.CodeAnalysis.dll</HintPath></Reference>
-    <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(MSBuildSDKsPath)\..\Roslyn\bincore\Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
+    <!-- Explicit NuGet Roslyn works identically under .NET 8 and .NET 10 SDKs (no SDK Roslyn version mismatch). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsNetFx)' == 'true'">
     <!-- Same Roslyn as pyRevit netfx (4.11) so both can share one Revit process. -->
