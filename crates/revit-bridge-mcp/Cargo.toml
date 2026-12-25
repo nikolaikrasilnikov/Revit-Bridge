@@ -1,0 +1,33 @@
+[package]
+name = "revit-bridge-mcp"
+version = "1.0.0"
+edition = "2021"
+description = "Zero-dependency Rust MCP server for Autodesk Revit Bridge with JS Code Mode 2.0 sandbox"
+
+[[bin]]
+name = "revit-bridge"
+path = "src/main.rs"
+
+[dependencies]
+rquickjs = { version = "0.9", features = ["array-buffer"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+base64 = "0.22"
+toml_edit = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_Security",
+] }
+
+[dev-dependencies]
+tempfile = "3"
