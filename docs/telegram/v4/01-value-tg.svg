@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" role="img">
+<rect width="1200" height="900" fill="#ffffff"/>
+<text x="40" y="68" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="34" font-weight="700" fill="#171717">Revit Bridge v1.1</text>
+<rect x="886" y="38" width="274" height="38" rx="19" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>
+<text x="1023" y="62" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="600" fill="#171717">Бесплатно · MIT · 0 телеметрии</text>
+<rect x="40" y="112" width="268" height="196" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2.0"/>
+<text x="174" y="198" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="48" font-weight="700" fill="#171717">5.3 мс</text>
+<text x="174" y="244" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16.5" font-weight="700" fill="#171717">старт моста</text>
+<text x="174" y="274" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#5b616a">46× быстрее Node.js</text>
+<rect x="324" y="112" width="268" height="196" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2.0"/>
+<text x="458" y="198" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="48" font-weight="700" fill="#171717">-70%</text>
+<text x="458" y="244" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16.5" font-weight="700" fill="#171717">расход лимитов</text>
+<text x="458" y="274" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#5b616a">Code Mode (2 тула)</text>
+<rect x="608" y="112" width="268" height="196" rx="14" fill="#ffffff" stroke="#737373" stroke-width="1.3"/>
+<text x="742" y="198" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="48" font-weight="700" fill="#171717">0</text>
+<text x="742" y="244" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16.5" font-weight="700" fill="#171717">лишних программ</text>
+<text x="742" y="274" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#5b616a">1 MSI · без Python/Node</text>
+<rect x="892" y="112" width="268" height="196" rx="14" fill="#ffffff" stroke="#737373" stroke-width="1.3"/>
+<text x="1026" y="198" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="38" font-weight="700" fill="#171717">2021-2027</text>
+<text x="1026" y="244" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16.5" font-weight="700" fill="#171717">версии Revit</text>
+<text x="1026" y="274" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#5b616a">+ .rvt через rvt-rs</text>
+<rect x="40" y="340" width="1120" height="156" rx="14" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<rect x="68" y="368" width="256" height="100" rx="10" fill="#ffffff" stroke="#737373" stroke-width="1.3"/>
+<text x="196" y="412" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#171717">ИИ-агент</text>
+<text x="196" y="440" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#5b616a">Claude · Cursor · Codex</text>
+<path d="M 324,418 H 363" stroke="#171717" stroke-width="2.2"/><polygon points="357,413 366,418 357,423" fill="#171717"/>
+<rect x="366" y="362" width="440" height="112" rx="10" fill="#171717"/>
+<text x="586" y="396" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#ffffff">Revit Bridge (Rust + QuickJS)</text>
+<rect x="386" y="414" width="192" height="44" rx="7" fill="#27272a" stroke="#52525b" stroke-width="1"/>
+<text x="482" y="441" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.2" font-weight="600" fill="#ffffff">Живой Revit 2021-2027</text>
+<rect x="594" y="414" width="192" height="44" rx="7" fill="#27272a" stroke="#52525b" stroke-width="1"/>
+<text x="690" y="441" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.2" font-weight="600" fill="#ffffff">Офлайн .rvt (rvt-rs)</text>
+<path d="M 806,418 H 845" stroke="#171717" stroke-width="2.2"/><polygon points="839,413 848,418 839,423" fill="#171717"/>
+<rect x="848" y="368" width="284" height="100" rx="10" fill="#ffffff" stroke="#171717" stroke-width="1.6"/>
+<text x="990" y="412" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#171717">Результат</text>
+<text x="990" y="440" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="600" fill="#5b616a">Правки · 3D PNG · Excel</text>
+<rect x="40" y="532" width="544" height="284" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>
+<text x="70" y="578" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#171717">Кому нужно</text>
+<circle cx="82" cy="633" r="10.5" fill="#171717"/><path d="M 77.8,633.5 L 80.9,636.6 L 86.8,629.6" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="108" y="638" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="500" fill="#171717">BIM-координатор, ГАП, архитектор</text>
+<circle cx="82" cy="691" r="10.5" fill="#171717"/><path d="M 77.8,691.5 L 80.9,694.6 L 86.8,687.6" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="108" y="696" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="500" fill="#171717">Много проверок, параметров и таблиц</text>
+<circle cx="82" cy="749" r="10.5" fill="#171717"/><path d="M 77.8,749.5 L 80.9,752.6 L 86.8,745.6" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="108" y="754" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="500" fill="#171717">Приёмка и сверка моделей подрядчиков</text>
+<rect x="616" y="532" width="544" height="284" rx="14" fill="#fafafa" stroke="#9ca3af" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="646" y="578" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#5b616a">Кому мимо</text>
+<circle cx="658" cy="633" r="10.5" fill="#e5e7eb"/><path d="M 654.4,629.4 L 661.6,636.6 M 661.6,629.4 L 654.4,636.6" fill="none" stroke="#5b616a" stroke-width="2" stroke-linecap="round"/>
+<text x="684" y="638" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="400" fill="#5b616a">Revit открываете раз в месяц</text>
+<circle cx="658" cy="691" r="10.5" fill="#e5e7eb"/><path d="M 654.4,687.4 L 661.6,694.6 M 661.6,687.4 L 654.4,694.6" fill="none" stroke="#5b616a" stroke-width="2" stroke-linecap="round"/>
+<text x="684" y="696" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="400" fill="#5b616a">Не пользуетесь ИИ-ассистентами</text>
+<circle cx="658" cy="749" r="10.5" fill="#e5e7eb"/><path d="M 654.4,745.4 L 661.6,752.6 M 661.6,745.4 L 654.4,752.6" fill="none" stroke="#5b616a" stroke-width="2" stroke-linecap="round"/>
+<text x="684" y="754" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="400" fill="#5b616a">Хватает 2-3 готовых кнопок</text>
+<line x1="40" y1="846" x2="1160" y2="846" stroke="#e5e7eb" stroke-width="1"/>
+<text x="40" y="876" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#737373">@bimdevopen · Revit Bridge v1.1</text>
+<text x="1160" y="876" text-anchor="end" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#737373">1 / 5</text>
+</svg>

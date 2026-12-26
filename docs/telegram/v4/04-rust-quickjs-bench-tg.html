@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>Почему Rust + QuickJS</title><style>html,body{margin:0;padding:0;background:#ffffff;}svg{display:block;width:1200px;height:auto;}</style></head><body>
+<svg viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" role="img">
+<rect width="1200" height="900" fill="#ffffff"/>
+<text x="40" y="68" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="34" font-weight="700" fill="#171717">Почему Rust + QuickJS</text>
+<rect x="886" y="38" width="274" height="38" rx="19" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>
+<text x="1023" y="62" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="600" fill="#171717">Реальные замеры · Windows x64</text>
+<rect x="40" y="112" width="584" height="704" rx="14" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="68" y="158" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#171717">Холодный старт (меньше = лучше)</text>
+<text x="68" y="193" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#5b616a">Node.js 24</text>
+<rect x="68" y="202" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="202" width="370" height="16" rx="8" fill="#9ca3af"/>
+<text x="454" y="215" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">245 мс</text>
+<text x="68" y="247" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#5b616a">C# .NET 8</text>
+<rect x="68" y="256" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="256" width="154" height="16" rx="8" fill="#9ca3af"/>
+<text x="454" y="269" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">102 мс</text>
+<text x="68" y="301" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#171717">Rust + QuickJS</text>
+<rect x="68" y="310" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="310" width="14" height="16" rx="8" fill="#171717"/>
+<text x="454" y="323" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#171717">5.3 мс  (46×)</text>
+<text x="68" y="378" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#171717">Память RAM (пик)</text>
+<text x="68" y="413" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#5b616a">Node.js 24</text>
+<rect x="68" y="422" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="422" width="289" height="16" rx="8" fill="#9ca3af"/>
+<text x="454" y="435" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">74 МБ</text>
+<text x="68" y="467" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#5b616a">C# .NET 8</text>
+<rect x="68" y="476" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="476" width="370" height="16" rx="8" fill="#9ca3af"/>
+<text x="454" y="489" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">59-95 МБ</text>
+<text x="68" y="521" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#171717">Rust + QuickJS</text>
+<rect x="68" y="530" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="530" width="22" height="16" rx="8" fill="#171717"/>
+<text x="454" y="543" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#171717">5.8 МБ  (13×)</text>
+<text x="68" y="598" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#171717">Вес ядра на диске</text>
+<text x="68" y="633" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#5b616a">Node.js 24</text>
+<rect x="68" y="642" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="642" width="370" height="16" rx="8" fill="#9ca3af"/>
+<text x="454" y="655" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">105 МБ</text>
+<text x="68" y="687" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#5b616a">C# .NET 8</text>
+<rect x="68" y="696" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="696" width="119" height="16" rx="8" fill="#9ca3af"/>
+<text x="454" y="709" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">11-34 МБ</text>
+<text x="68" y="741" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#171717">Rust + QuickJS</text>
+<rect x="68" y="750" width="370" height="16" rx="8" fill="#e5e7eb"/>
+<rect x="68" y="750" width="14" height="16" rx="8" fill="#171717"/>
+<text x="454" y="763" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#171717">1.48 МБ*</text>
+<text x="68" y="796" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="400" fill="#737373">*Полный v1.1 со встроенным open-source rvt-rs + SQLite + Excel = 14.1 МБ</text>
+<rect x="648" y="112" width="512" height="416" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2.2"/>
+<text x="676" y="158" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="21" font-weight="700" fill="#171717">Почему именно QuickJS</text>
+<text x="676" y="186" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="600" fill="#5b616a">Тест «Бомба памяти» (бесконечный массив)</text>
+<rect x="676" y="208" width="456" height="156" rx="10" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>
+<text x="696" y="240" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#5b616a">Rust + Boa JS</text>
+<text x="1112" y="240" text-anchor="end" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" font-weight="600" fill="#5b616a">1 506 мс (нет лимита)</text>
+<rect x="696" y="254" width="416" height="18" rx="9" fill="#e5e7eb"/>
+<rect x="696" y="254" width="416" height="18" rx="9" fill="#9ca3af"/>
+<text x="696" y="310" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#171717">Rust + QuickJS</text>
+<text x="1112" y="310" text-anchor="end" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#171717">35 мс (потолок 32 МБ)</text>
+<rect x="696" y="324" width="416" height="18" rx="9" fill="#e5e7eb"/>
+<rect x="696" y="324" width="20" height="18" rx="9" fill="#171717"/>
+<circle cx="688" cy="404" r="10.5" fill="#171717"/><path d="M 683.8,404.5 L 686.9,407.6 L 692.8,400.6" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="710" y="409" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#171717">Сервер выживает при любом сбое скрипта</text>
+<circle cx="688" cy="450" r="10.5" fill="#171717"/><path d="M 683.8,450.5 L 686.9,453.6 L 692.8,446.6" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="710" y="455" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#171717">0.77 мс на 2 000 эл. · ИИ пишет JS чище всего</text>
+<circle cx="688" cy="496" r="10.5" fill="#171717"/><path d="M 683.8,496.5 L 686.9,499.6 L 692.8,492.6" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="710" y="501" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#171717">0 доступа к диску и сети внутри JS</text>
+<rect x="648" y="552" width="512" height="264" rx="14" fill="#171717"/>
+<text x="676" y="598" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#ffffff">Связка Rust + C#</text>
+<rect x="676" y="620" width="456" height="76" rx="9" fill="#27272a" stroke="#3f3f46" stroke-width="1"/>
+<text x="696" y="652" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15.5" font-weight="700" fill="#ffffff">Rust снаружи</text>
+<text x="696" y="678" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#d4d4d8">Старт 5 мс + подключил open-source rvt-rs (без Revit)</text>
+<rect x="676" y="712" width="456" height="76" rx="9" fill="#27272a" stroke="#3f3f46" stroke-width="1"/>
+<text x="696" y="744" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15.5" font-weight="700" fill="#ffffff">C# внутри Revit 2021-2027</text>
+<text x="696" y="770" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#d4d4d8">Родной API + статическая песочница</text>
+<line x1="40" y1="846" x2="1160" y2="846" stroke="#e5e7eb" stroke-width="1"/>
+<text x="40" y="876" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#737373">@bimdevopen · Revit Bridge v1.1</text>
+<text x="1160" y="876" text-anchor="end" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#737373">4 / 5</text>
+</svg>
+</body></html>
