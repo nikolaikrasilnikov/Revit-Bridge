@@ -1,11 +1,11 @@
-"""Generate v4 Minimalist Visual Telegram Carousel (5 slides, 1200x900) for @bimdevopen.
+"""Generate v4 Minimalist Visual Telegram Carousel (4 tight slides, 1200x900) for @bimdevopen.
 
-Ruthless text subtraction:
-- NO redundant subtitles under titles.
-- NO filler explanatory captions under blocks.
-- Dedicated Slide 3 on Smart Snapshots / 3D Vision for AI vs Humans (~40,000 vs ~500 vs 0 tokens).
-- Larger real Autodesk Revit 2025 3D cutaway on Slide 2.
-- Zero em/en dashes, zero exclamation marks.
+- 1 / 4: Big KPIs (5.3 ms, -70%, 0 deps, 2021-2027) + 1-line flow + concise Yes/No.
+- 2 / 4: REAL Revit 2025 3D cutaway close-up + 2 modes directly underneath (For AI: ~500 vs 40k tokens | For Humans: 0 tokens).
+- 3 / 4: Empirical Benchmark (Node.js vs C# .NET 8 vs Rust + QuickJS) + Memory Bomb proof + Rust/C# split.
+- 4 / 4: Offline .rvt (open-source rvt-rs) + Diff + Excel Issue Register + compact Ctrl+Z safety at bottom.
+
+Zero subtitles, zero filler captions, zero em/en dashes, zero exclamation marks.
 """
 import base64
 from html import escape
@@ -49,7 +49,7 @@ def header(W, title, badge, badge_w=260):
     bx = W - 40 - badge_w
     return [
         f'<rect width="{W}" height="900" fill="#ffffff"/>',
-        txt(40, 68, title, 34, "start", "#171717", 700),
+        txt(40, 68, title, 33, "start", "#171717", 700),
         f'<rect x="{bx}" y="38" width="{badge_w}" height="38" rx="19" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>',
         txt(bx + badge_w / 2, 62, badge, 13.5, "middle", "#171717", 600),
     ]
@@ -77,12 +77,11 @@ def save_card(slug, title, svg_lines):
 
 
 def build_card_1():
-    """Slide 1/5: Big KPIs + 1-line flow + concise Yes/No."""
+    """Slide 1/4: Big KPIs + 1-line flow + concise Yes/No."""
     W = 1200
     s = [f'<svg viewBox="0 0 {W} 900" xmlns="http://www.w3.org/2000/svg" role="img">']
     s += header(W, "Revit Bridge v1.1", "Бесплатно · MIT · 0 телеметрии", badge_w=274)
 
-    # 4 huge KPIs (y=112..312)
     kpis = [
         (40, "5.3 мс", "старт моста", "46× быстрее Node.js", True),
         (324, "-70%", "расход лимитов", "Code Mode (2 тула)", True),
@@ -101,7 +100,6 @@ def build_card_1():
             txt(kx + 134, 274, l2, 13, "middle", "#5b616a", 400),
         ]
 
-    # Single clean flow (y=340..500)
     s += [
         '<rect x="40" y="340" width="1120" height="156" rx="14" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>',
         '<rect x="68" y="368" width="256" height="100" rx="10" fill="#ffffff" stroke="#737373" stroke-width="1.3"/>',
@@ -122,7 +120,6 @@ def build_card_1():
         txt(990, 440, "Правки · 3D PNG · Excel", 13.5, "middle", "#5b616a", 600),
     ]
 
-    # Ultra-short Yes / No (y=532..816)
     s.append('<rect x="40" y="532" width="544" height="284" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>')
     s.append(txt(70, 578, "Кому нужно", 20, "start", "#171717", 700))
     for i, label in enumerate([
@@ -145,30 +142,31 @@ def build_card_1():
         s.append(check_badge(658, ry - 5, ok=False))
         s.append(txt(684, ry, label, 16, "start", "#5b616a", 400))
 
-    s += footer(W, "1 / 5")
+    s += footer(W, "1 / 4")
     s.append("</svg>")
     save_card("01-value-tg", "Revit Bridge v1.1", s)
 
 
 def build_card_2():
-    """Slide 2/5: Larger real Revit 2025 3D close-up hero, zero clutter."""
+    """Slide 2/4 (MERGED): Real Revit 2025 3D cutaway on top + For AI (~500 vs 40k) & For Humans (0 tokens) below."""
     W = 1200
     b64 = base64.b64encode(VIEW_3D_PNG.read_bytes()).decode("ascii")
     s = [
         f'<svg viewBox="0 0 {W} 900" xmlns="http://www.w3.org/2000/svg" role="img">',
         "<defs>",
-        '  <clipPath id="view3d-crop"><rect x="42" y="108" width="1116" height="546" rx="10"/></clipPath>',
+        '  <clipPath id="view3d-crop"><rect x="42" y="108" width="1116" height="436" rx="10"/></clipPath>',
         '  <filter id="pill-shadow" x="-20%" y="-20%" width="140%" height="140%">'
         '    <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000000" flood-opacity="0.28"/>'
         '  </filter>',
         "</defs>",
     ]
-    s += header(W, "Умные 3D-скрины из Revit", "Живой кадр · Revit 2025", badge_w=236)
+    s += header(W, "Умные 3D-снимки: для ИИ и людей", "Живой кадр · Revit 2025", badge_w=236)
 
-    # Big clean viewport (y=106..704)
-    s.append('<rect x="40" y="106" width="1120" height="600" rx="14" fill="#ffffff" stroke="#171717" stroke-width="2"/>')
+    # Top real Revit 2025 3D cutaway viewport (y=106..594, height 488)
+    s.append('<rect x="40" y="106" width="1120" height="488" rx="14" fill="#ffffff" stroke="#171717" stroke-width="2"/>')
+    # Shift image slightly up (-175) so stairwell + red facade + 3 windows sit centered inside 436px window
     s.append(
-        f'<image href="data:image/png;base64,{b64}" x="-180" y="-120" width="1440" height="2519" '
+        f'<image href="data:image/png;base64,{b64}" x="-180" y="-175" width="1440" height="2519" '
         f'clip-path="url(#view3d-crop)"/>'
     )
 
@@ -178,11 +176,11 @@ def build_card_2():
         txt(168, 147, "3D-разрез · Авто-зум", 12.5, "middle", "#171717", 600),
     ]
 
-    # Sniper-aligned callout pins (#1 wall, #2 window, #3 stairwell)
+    # Sniper-aligned callout pins shifted by -55px vertically to match y=-175
     pins = [
-        (774, 242, 340, "#171717", "#1"),
-        (896, 404, 498, "#e53935", "#2"),
-        (408, 406, 496, "#5b616a", "#3"),
+        (774, 187, 285, "#171717", "#1"),
+        (896, 349, 443, "#e53935", "#2"),
+        (408, 351, 441, "#5b616a", "#3"),
     ]
     for px, py, ty, col, lbl in pins:
         s += [
@@ -195,125 +193,61 @@ def build_card_2():
             "</g>",
         ]
 
-    # Studio Dark Legend Footer
+    # Studio Dark Legend Footer (y=544..594)
     s += [
-        '<path d="M 41,654 H 1159 V 694 Q 1159,705 1148,705 H 52 Q 41,705 41,694 Z" fill="#171717"/>',
-        '<circle cx="68" cy="680" r="6" fill="#171717" stroke="#ffffff" stroke-width="1.8"/>',
-        txt(84, 685, "#1  Фасадная стена", 14, "start", "#ffffff", 600),
-        '<circle cx="274" cy="680" r="6" fill="#e53935"/>',
-        txt(290, 685, "#2  Оконный проём", 14, "start", "#ffffff", 600),
-        '<circle cx="484" cy="680" r="6" fill="#9ca3af"/>',
-        txt(500, 685, "#3  Лестница (фон приглушён)", 14, "start", "#ffffff", 600),
-        txt(1136, 685, "Annotated Capture v2", 13, "end", "#a1a1aa", 400),
+        '<path d="M 41,544 H 1159 V 584 Q 1159,595 1148,595 H 52 Q 41,595 41,584 Z" fill="#171717"/>',
+        '<circle cx="68" cy="570" r="6" fill="#171717" stroke="#ffffff" stroke-width="1.8"/>',
+        txt(84, 575, "#1  Фасадная стена", 13.8, "start", "#ffffff", 600),
+        '<circle cx="274" cy="570" r="6" fill="#e53935"/>',
+        txt(290, 575, "#2  Оконный проём", 13.8, "start", "#ffffff", 600),
+        '<circle cx="484" cy="570" r="6" fill="#9ca3af"/>',
+        txt(500, 575, "#3  Лестница (фон приглушён)", 13.8, "start", "#ffffff", 600),
+        txt(1136, 575, "Annotated Capture v2", 12.8, "end", "#a1a1aa", 400),
     ]
 
-    # 3 crisp single-fact pills below (y=728..818)
-    pills = [
-        (40, "Авто-зум", "сам наезжает на участок"),
-        (424, "Приглушённый фон", "выделены только цели"),
-        (808, "Номера + легенда", "готовый кадр без ручной возни"),
-    ]
-    for x0, big, sub in pills:
-        s += [
-            f'<rect x="{x0}" y="728" width="352" height="90" rx="12" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>',
-            txt(x0 + 24, 767, big, 20, "start", "#171717", 700),
-            txt(x0 + 24, 796, sub, 14, "start", "#5b616a", 400),
-        ]
-
-    s += footer(W, "2 / 5")
-    s.append("</svg>")
-    save_card("02-smart-3d-capture-tg", "Умные 3D-скрины из Revit", s)
-
-
-def build_card_3():
-    """Slide 3/5 (NEW dedicated card): Why snapshots & 3D captures work for BOTH AI and Humans."""
-    W = 1200
-    s = [f'<svg viewBox="0 0 {W} 900" xmlns="http://www.w3.org/2000/svg" role="img">']
-    s += header(W, "Снимки модели: для ИИ и для людей", "1 инструмент · 2 режима", badge_w=236)
-
-    # --- TOP VISUAL CONTRAST: Raw 3D data vs 1 Smart Capture (y=112..354) ---
-    s.append('<rect x="40" y="112" width="1120" height="236" rx="14" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>')
-    s.append(txt(70, 152, "Сколько контекста ИИ тратит на понимание сложного 3D-узла", 17.5, "start", "#171717", 700))
-
-    # Row 1: Raw text/mesh dump -> 40 000 tokens
+    # --- BOTTOM 2 CONTRASTING MODE CARDS (y=616..818, height 202) ---
+    # LEFT: For AI (~500 tokens vs ~40,000 raw 3D dump)
     s += [
-        txt(70, 198, "Выгрузить 3D-геометрию и координаты текстом", 15, "start", "#5b616a", 600),
-        txt(1130, 198, "~40 000 токенов", 18, "end", "#5b616a", 700),
-        '<rect x="70" y="212" width="1060" height="26" rx="13" fill="#e5e7eb"/>',
-        '<rect x="70" y="212" width="1060" height="26" rx="13" fill="#9ca3af"/>',
+        '<rect x="40" y="616" width="544" height="202" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
+        '<rect x="66" y="638" width="96" height="28" rx="14" fill="#171717"/>',
+        txt(114, 657, "Для ИИ", 13, "middle", "#ffffff", 700),
+        txt(178, 658, "В 80× дешевле текста на сложном 3D", 15.5, "start", "#171717", 700),
+        # Compact 2-bar token comparison inside card
+        txt(66, 694, "3D-данные текстом", 12.5, "start", "#5b616a", 600),
+        txt(556, 694, "~40 000 токенов", 12.5, "end", "#5b616a", 700),
+        '<rect x="66" y="702" width="490" height="12" rx="6" fill="#e5e7eb"/>',
+        '<rect x="66" y="702" width="490" height="12" rx="6" fill="#9ca3af"/>',
+        txt(66, 738, "1 размеченный 3D-снимок", 13, "start", "#171717", 700),
+        txt(556, 738, "~500 токенов", 13.5, "end", "#171717", 700),
+        '<rect x="66" y="746" width="490" height="12" rx="6" fill="#e5e7eb"/>',
+        '<rect x="66" y="746" width="20" height="12" rx="6" fill="#171717"/>',
+        # 3-level pipeline pill row
+        txt(66, 794, "1. Скелет (мм)  →  2. Комната / оси  →  3. 1 кадр узла", 13.2, "start", "#171717", 600),
     ]
-
-    # Row 2: 1 Smart 3D Snapshot -> ~500 tokens (80x smaller!)
-    s += [
-        txt(70, 282, "Показать ИИ 1 размеченный 3D-снимок", 16, "start", "#171717", 700),
-        txt(1130, 282, "~500 токенов  (в 80× меньше)", 19, "end", "#171717", 700),
-        '<rect x="70" y="296" width="1060" height="26" rx="13" fill="#e5e7eb"/>',
-        '<rect x="70" y="296" width="32" height="26" rx="13" fill="#171717"/>',
-    ]
-
-    # --- BOTTOM 2 MODES: FOR AI vs FOR HUMANS (y=380..816) ---
-    # LEFT: For AI (3-level 3D understanding)
-    s += [
-        '<rect x="40" y="380" width="544" height="436" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2.2"/>',
-        '<rect x="68" y="408" width="132" height="32" rx="16" fill="#171717"/>',
-        txt(134, 429, "Для ИИ", 14, "middle", "#ffffff", 700),
-        txt(216, 430, "Понять 3D без перегруза", 19, "start", "#171717", 700),
-    ]
-    # 3 clean stacked visual steps inside AI mode
-    steps_ai = [
-        (466, "1", "Скелет в мм", "уровни · оси · комнаты", "~800 токенов", False),
-        (566, "2", "Локальный срез", "1 комната или радиус", "25 ток / эл.", False),
-        (666, "3", "1 кадр при сложном 3D", "лестницы · фасады · узлы", "~500 токенов", True),
-    ]
-    for sy, num, stitle, ssub, stok, dark in steps_ai:
-        bg = "#171717" if dark else "#ffffff"
-        fg1 = "#ffffff" if dark else "#171717"
-        fg2 = "#d1d5db" if dark else "#5b616a"
-        bc = "#ffffff" if dark else "#171717"
-        bfg = "#171717" if dark else "#ffffff"
-        s += [
-            f'<rect x="68" y="{sy}" width="488" height="80" rx="10" fill="{bg}" stroke="#171717" stroke-width="1.3"/>',
-            f'<circle cx="102" cy="{sy+40}" r="16" fill="{bc}"/>',
-            txt(102, sy + 46, num, 15, "middle", bfg, 700),
-            txt(134, sy + 36, stitle, 16, "start", fg1, 700),
-            txt(134, sy + 60, ssub, 13, "start", fg2, 400),
-            txt(536, sy + 46, stok, 14, "end", fg1, 700),
-        ]
-    s.append(txt(68, 786, "ИИ сначала читает цифры, а смотрит глазами только туда, где нужно.", 13.5, "start", "#171717", 600))
 
     # RIGHT: For Humans (0 LLM tokens!)
     s += [
-        '<rect x="616" y="380" width="544" height="436" rx="14" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>',
-        '<rect x="644" y="408" width="166" height="32" rx="16" fill="#f4f4f5" stroke="#171717" stroke-width="1.4"/>',
-        txt(727, 429, "Для человека", 14, "middle", "#171717", 700),
-        txt(826, 430, "Отчёты и вопросы", 19, "start", "#171717", 700),
-        # Big hero stat: 0 tokens!
-        '<rect x="644" y="466" width="488" height="156" rx="12" fill="#171717"/>',
-        txt(888, 544, "0 токенов ИИ", 46, "middle", "#ffffff", 700),
-        txt(888, 592, "картинка сохраняется сразу на диск, не уходит в чат", 14.5, "middle", "#d4d4d8", 400),
+        '<rect x="616" y="616" width="544" height="202" rx="14" fill="#171717"/>',
+        '<rect x="642" y="638" width="140" height="28" rx="14" fill="#ffffff"/>',
+        txt(712, 657, "Для человека", 13, "middle", "#171717", 700),
+        txt(798, 658, "Отчёты, вопросы, «до / после»", 15.5, "start", "#ffffff", 700),
+        # Big hero figure
+        txt(642, 740, "0 токенов ИИ", 42, "start", "#ffffff", 700),
+        txt(642, 774, "PNG сохраняется сразу на диск, не тратит лимит чата", 13.8, "start", "#d4d4d8", 400),
+        txt(642, 798, "Готово в чат ГИПу, архитектору или на доску задач", 13.2, "start", "#a1a1aa", 400),
     ]
-    # 3 short bullet uses
-    for i, item in enumerate([
-        "Скрин в чат ГИПу или архитектору с номерами #1..#N",
-        "Карточка вопроса на доске задач вместо текста",
-        "Фиксация «до / после» правки в одном масштабе",
-    ]):
-        ry = 666 + i * 50
-        s.append(check_badge(660, ry - 5, ok=True))
-        s.append(txt(686, ry, item, 14.8, "start", "#171717", 500))
 
-    s += footer(W, "3 / 5")
+    s += footer(W, "2 / 4")
     s.append("</svg>")
-    save_card("03-vision-vs-data-tg", "Снимки модели: для ИИ и для людей", s)
+    save_card("02-smart-3d-capture-tg", "Умные 3D-снимки: для ИИ и людей", s)
 
 
-def build_card_4():
-    """Slide 4/5: Stack Benchmark + WHY QuickJS (no filler text)."""
+def build_card_3():
+    """Slide 3/4: Stack Benchmark + WHY QuickJS."""
     W = 1200
     s = [f'<svg viewBox="0 0 {W} 900" xmlns="http://www.w3.org/2000/svg" role="img">']
     s += header(W, "Почему Rust + QuickJS", "Реальные замеры · Windows x64", badge_w=274)
 
-    # LEFT: 3 clean bar charts (y=112..816)
     s.append('<rect x="40" y="112" width="584" height="704" rx="14" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>')
     charts = [
         (158, "Холодный старт (меньше = лучше)", [
@@ -345,7 +279,6 @@ def build_card_4():
 
     s.append(txt(68, 796, "*Полный v1.1 со встроенным open-source rvt-rs + SQLite + Excel = 14.1 МБ", 12, "start", "#737373", 400))
 
-    # RIGHT TOP: Why QuickJS (Memory Bomb visual)
     s += [
         '<rect x="648" y="112" width="512" height="416" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2.2"/>',
         txt(676, 158, "Почему именно QuickJS", 21, "start", "#171717", 700),
@@ -367,7 +300,6 @@ def build_card_4():
         txt(710, 501, "0 доступа к диску и сети внутри JS", 14.5, "start", "#171717", 600),
     ]
 
-    # RIGHT BOTTOM: Rust + C# Split
     s += [
         '<rect x="648" y="552" width="512" height="264" rx="14" fill="#171717"/>',
         txt(676, 598, "Связка Rust + C#", 20, "start", "#ffffff", 700),
@@ -379,18 +311,17 @@ def build_card_4():
         txt(696, 770, "Родной API + статическая песочница", 13, "start", "#d4d4d8", 400),
     ]
 
-    s += footer(W, "4 / 5")
+    s += footer(W, "3 / 4")
     s.append("</svg>")
-    save_card("04-rust-quickjs-bench-tg", "Почему Rust + QuickJS", s)
+    save_card("03-rust-quickjs-bench-tg", "Почему Rust + QuickJS", s)
 
 
-def build_card_5():
-    """Slide 5/5: Offline .rvt + Excel Register on top; compact Ctrl+Z safety at bottom."""
+def build_card_4():
+    """Slide 4/4: Offline .rvt (rvt-rs) + Excel Register on top; compact Ctrl+Z safety at bottom."""
     W = 1200
     s = [f'<svg viewBox="0 0 {W} 900" xmlns="http://www.w3.org/2000/svg" role="img">']
     s += header(W, "Офлайн .rvt, Excel и защита", "Всё в 1 установщике MSI", badge_w=246)
 
-    # TOP LEFT: Offline .rvt + Diff (y=112..524)
     s += [
         '<rect x="40" y="112" width="544" height="412" rx="14" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
         txt(68, 158, "Офлайн .rvt (open-source rvt-rs)", 20, "start", "#171717", 700),
@@ -400,7 +331,6 @@ def build_card_5():
         '<rect x="322" y="184" width="234" height="128" rx="10" fill="#ffffff" stroke="#171717" stroke-width="1.4"/>',
         txt(439, 246, "6 319 эл.", 38, "middle", "#171717", 700),
         txt(439, 286, "в SQLite за 10 сек", 13.5, "middle", "#5b616a", 600),
-        # Version Diff
         txt(68, 356, "Сравнение версий", 16, "start", "#171717", 700),
         '<rect x="68" y="378" width="132" height="72" rx="8" fill="#ffffff" stroke="#737373" stroke-width="1.2"/>',
         txt(134, 410, "Модель v1", 14, "middle", "#5b616a", 700),
@@ -416,7 +346,6 @@ def build_card_5():
         txt(68, 494, "Движок rvt-rs (Apache-2.0) · + экспорт IFC4 / glTF / CSV", 13.5, "start", "#5b616a", 600),
     ]
 
-    # TOP RIGHT: Clean Excel Table (y=112..524)
     s += [
         '<rect x="616" y="112" width="544" height="412" rx="14" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>',
         txt(644, 158, "Готовый Excel-реестр (.xlsx)", 20, "start", "#171717", 700),
@@ -448,7 +377,6 @@ def build_card_5():
 
     s.append(txt(644, 496, "Без Excel и Python на компьютере", 14, "start", "#5b616a", 600))
 
-    # BOTTOM COMPACT SAFETY STRIP (Ctrl+Z neatly tucked at the end! y=552..714)
     s.append('<rect x="40" y="552" width="1120" height="160" rx="14" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>')
     s.append(txt(68, 590, "Защита модели", 17, "start", "#171717", 700))
     for sx, stitle, ssub in [
@@ -463,24 +391,26 @@ def build_card_5():
             txt(sx + 48, 672, ssub, 13, "start", "#5b616a", 400),
         ]
 
-    # Bottom install CTA bar
     s += [
         '<rect x="40" y="740" width="1120" height="74" rx="12" fill="#171717"/>',
         txt(600, 783, "1 установщик MSI · Revit 2021-2027 · 11 ИИ-клиентов · GitHub (MIT)", 17, "middle", "#ffffff", 700),
     ]
 
-    s += footer(W, "5 / 5")
+    s += footer(W, "4 / 4")
     s.append("</svg>")
-    save_card("05-offline-excel-safety-tg", "Офлайн .rvt, Excel и защита", s)
+    save_card("04-offline-excel-safety-tg", "Офлайн .rvt, Excel и защита", s)
 
 
 def main():
+    if OUT.exists():
+        for old in OUT.iterdir():
+            if old.is_file():
+                old.unlink()
     OUT.mkdir(parents=True, exist_ok=True)
     build_card_1()
     build_card_2()
     build_card_3()
     build_card_4()
-    build_card_5()
 
 
 if __name__ == "__main__":
