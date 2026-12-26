@@ -1492,6 +1492,7 @@ impl OperationDispatcher for RevitManager {
                 if let Some(m) = payload.as_object_mut() {
                     m.entry("mode").or_insert_with(|| json!("normal"));
                     m.entry("worksets").or_insert_with(|| json!("default"));
+                    m.entry("openDialogPolicy").or_insert_with(|| json!("auto"));
                     m.entry("allowUpgrade").or_insert_with(|| json!(false));
                     m.entry("background").or_insert_with(|| json!(false));
                 }

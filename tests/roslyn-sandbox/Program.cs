@@ -282,8 +282,57 @@ namespace RoslynSandboxTests {
                 }
             }
 
+            // === OpenDialogPolicy & OpenModelGuard tests ===
+            var policyChecks = new List<Tuple<string, Func<bool>>> {
+                Tuple.Create<string, Func<bool>>("OPEN_POLICY: default/null resolves to auto", () => OpenDialogPolicy.Validate(null) == "auto" && OpenDialogPolicy.Validate("") == "auto" && OpenDialogPolicy.Validate("manual") == "manual"),
+                Tuple.Create<string, Func<bool>>("OPEN_POLICY: invalid policy throws ArgumentException", () => {
+                    try { OpenDialogPolicy.Validate("YOLO"); return false; } catch (ArgumentException) { return true; }
+                }),
+                Tuple.Create<string, Func<bool>>("OPEN_POLICY: DocWarnDialog auto-dismissed ONLY without errors", () => {
+                    var okNoErr = OpenDialogPolicy.DecideDialog("auto", "Dialog_Revit_DocWarnDialog", false, false);
+                    var blockedOnErr = OpenDialogPolicy.DecideDialog("auto", "Dialog_Revit_DocWarnDialog", false, true);
+                    var blockedManual = OpenDialogPolicy.DecideDialog("manual", "Dialog_Revit_DocWarnDialog", false, false);
+                    return okNoErr.Handle && okNoErr.ResultCode == OpenDialogPolicy.IdOk && !blockedOnErr.Handle && !blockedManual.Handle;
+                }),
+                Tuple.Create<string, Func<bool>>("OPEN_POLICY: Model_Upgrade requires allowUpgrade=true", () => {
+                    var denied = OpenDialogPolicy.DecideDialog("auto", "TaskDialog_Model_Upgrade", false, false);
+                    var allowed = OpenDialogPolicy.DecideDialog("auto", "TaskDialog_Model_Upgrade", true, false);
+                    return !denied.Handle && allowed.Handle && allowed.ResultCode == OpenDialogPolicy.CommandLink1;
+                }),
+                Tuple.Create<string, Func<bool>>("OPEN_POLICY: Unresolved_References uses CommandLink2 (Ignore)", () => {
+                    var d = OpenDialogPolicy.DecideDialog("auto", "TaskDialog_Unresolved_References", false, false);
+                    return d.Handle && d.ResultCode == OpenDialogPolicy.CommandLink2;
+                }),
+                Tuple.Create<string, Func<bool>>("OPEN_POLICY: unknown/save dialogs never auto-dismissed", () => {
+                    var unknown = OpenDialogPolicy.DecideDialog("auto", "TaskDialog_Save_File_Prompt", true, false);
+                    var globalOther = OpenDialogPolicy.DecideGlobalJobDialog("TaskDialog_Save_File_Prompt");
+                    var globalMem = OpenDialogPolicy.DecideGlobalJobDialog("TaskDialog_Virtual_Memory_High_Usage");
+                    return !unknown.Handle && !globalOther.Handle && globalMem.Handle && globalMem.ResultCode == OpenDialogPolicy.IdClose;
+                }),
+                Tuple.Create<string, Func<bool>>("OPEN_GUARD: aggregates warnings, errors, and dialogs into ToReport()", () => {
+                    var guard = new OpenModelGuard("auto", true);
+                    guard.RecordWarning("w-1", "Overlapping walls", new[] { "101", "102" });
+                    guard.RecordWarning("w-1", "Overlapping walls", new[] { "102", "103" });
+                    guard.RecordDialog("TaskDialog_Unresolved_References", "Missing link", true, 1002, "open_model_ignore_unresolved_references");
+                    guard.RecordError("e-1", "Error", "Broken join", new[] { "201" });
+                    guard.RecordDialog("TaskDialog_Unknown", "Prompt", false, null, "unhandled");
+                    return guard.DismissedWarningCount == 2 && guard.ErrorFailureCount == 1 && guard.SawErrorFailure && guard.ToReport() != null;
+                })
+            };
+
+            foreach (var check in policyChecks) {
+                bool ok = check.Item2();
+                if (ok) {
+                    passed++;
+                    Console.WriteLine("[PASS] " + check.Item1);
+                } else {
+                    failed++;
+                    Console.WriteLine("[FAIL] " + check.Item1);
+                }
+            }
+
             Console.WriteLine();
-            Console.WriteLine("Summary: " + passed + " passed, " + failed + " failed, " + cases.Count + " total.");
+            Console.WriteLine("Summary: " + passed + " passed, " + failed + " failed, " + (cases.Count + policyChecks.Count) + " total.");
             return failed == 0 ? 0 : 1;
         }
     }

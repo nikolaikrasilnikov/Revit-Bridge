@@ -49,6 +49,7 @@
     <Compile Include="ScriptCompiler.cs" />
     <Compile Include="ExecutionGuard.cs" />
     <Compile Include="WarningPolicy.cs" />
+    <Compile Include="OpenDialogPolicy.cs" />
     <Compile Include="ApiCatalog.cs" />
     <Compile Include="Lifecycle.cs" />
     <Compile Include="PipeChannel.cs" />

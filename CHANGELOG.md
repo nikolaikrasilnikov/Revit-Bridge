@@ -18,11 +18,12 @@ All notable changes to **Revit Bridge (`revit-bridge-rs`)** are documented in th
 - **Opt-In Streamable HTTP Transport + Bearer Auth:** `revit-bridge serve --http <addr> [--token <secret>]` with constant-time Bearer validation, localhost `Origin` anti-DNS-rebinding guard, and `/health` endpoint (pure local `stdio` with zero listening ports remains the default).
 - **MCP Elicitation (`2025-11-25`) Progressive Enhancement:** auto-detects `clientCapabilities.elicitation` on `initialize` and emits structured `elicitationSchema` alongside `confirmToken` in `dryRun` and write-confirmation responses.
 - **Manual Opt-In Update Check:** `revit-bridge check-update [--json]` and `revit-bridge doctor --check-update` (never runs automatically during `serve`, preserving 0 background telemetry).
+- **Safe Post-Open Dialog Automation (`openDialogPolicy: "auto"`):** ported `OpenDialogPolicy.cs` + `OpenModelGuard` into the C# add-in (`RevitWorkspaceBridge.cs`) and Rust payload defaults (`revit_ops.rs`) — automatically dismisses allowlisted non-destructive open/upgrade warnings and sets `IgnoreExtensibleStorageSchemaConflict = true`, while never auto-dismissing errors, save prompts, or unknown dialogs, and returning structured `openDiagnostics` (`dismissedWarningCount`, `warningGroups`, `errors`, `dismissedDialogs`, `unhandledDialogs`).
 - **Third-Party Attribution (`THIRD_PARTY.md`):** explicit Apache-2.0 / MIT attributions bundled inside MSI installers.
 
 ### Changed
 - Expanded Code Mode 2.0 auto-generated `.d.ts` facade from **40** to **48 operations**.
-- Expanded Rust integration test suite from **11/11** to **18/18 PASS** (including C# `SnapshotExporter.cs` → Rust `ingest_raw_snapshot` contract verification, offline `rvt-rs`, SQLite read-only SQL guard, Diff, Excel `.xlsx`, HTTP Bearer/Origin, Elicitation, and manual `check-update`).
+- Expanded C# test suite (`RoslynSandboxTests`) from **27/27** to **34/34 PASS** (adding 7 `OpenDialogPolicy` / `OpenModelGuard` unit tests) and Rust integration test suite from **11/11** to **18/18 PASS**.
 
 ## [1.0.0] — 2026-12-26
 

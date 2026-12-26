@@ -53,6 +53,7 @@ namespace RevitWorkspace {
         public bool disableSectionBox { get; set; }
         public bool background { get; set; }
         public string worksets { get; set; }
+        public string openDialogPolicy { get; set; }
         public string[] elementIds { get; set; }
         public int pixelSize { get; set; }
         // Level 2 spatial_query arguments (millimeters)
@@ -173,6 +174,7 @@ namespace RevitWorkspace {
         private int ticking, executing;
         private bool managedWarningGuard;
         private bool managedDialogResponded;
+        private volatile OpenModelGuard openModelGuard;
         private string guardFault, metadataJobId;
 
         public Result OnStartup(UIControlledApplication app) {
@@ -293,7 +295,7 @@ namespace RevitWorkspace {
                 policy = PolicyGuard.Snapshot(),
                 capabilities = new { atomicJobClaims = true, chunkWarningRollback = true, warningDiagnostics = true, warningDialogGroupRollback = true,
                     guardedExecution = true, protectedQueries = true, apiCatalog = true, preservation = true, saveModel = true, ifcExport = true, authorizedWarningPolicy = true,
-                    backgroundOpen = true, worksetControl = true, namedPipe = PipeName != null, viewCapture = true, savedTools = true, readOnlyLock = true,
+                    backgroundOpen = true, worksetControl = true, openDialogPolicy = true, namedPipe = PipeName != null, viewCapture = true, savedTools = true, readOnlyLock = true,
                     roslynSandbox = true, spatialContext = true, annotatedCapture = true, policyGuard = true, snapshotExport = true },
                 privateMemoryBytes = process.PrivateMemorySize64, workingSetBytes = process.WorkingSet64
                 };
@@ -369,29 +371,92 @@ namespace RevitWorkspace {
         private void OnDialog(object sender, DialogBoxShowingEventArgs e) {
             var task = e as TaskDialogShowingEventArgs;
             var message = e as MessageBoxShowingEventArgs;
+            string rawDialogMsg = task != null ? task.Message : message != null ? message.Message : null;
+            string dialogMsg = rawDialogMsg == null ? null : PolicyGuard.RedactPath(rawDialogMsg);
             bool responded = false;
+            int? resultCode = null;
+            string action = "unhandled";
+            var openGuard = openModelGuard;
             // Only the known failure dialog inside our own managed transaction.
             if (managedWarningGuard && currentJobId != null && e.DialogId == "Dialog_Revit_DocWarnDialog") {
                 try { responded = e.OverrideResult(2); } // dismissal alone is NOT proof of rollback
                 catch (Exception ex) { Log("dialog_response_error", new { dialogId = e.DialogId, message = ex.Message }); }
-                if (responded) managedDialogResponded = true;
+                if (responded) {
+                    managedDialogResponded = true;
+                    resultCode = 2;
+                    action = "dismiss_then_rollback_managed_group";
+                }
+            } else if (openGuard != null && currentJobId != null) {
+                var decision = OpenDialogPolicy.DecideDialog(openGuard.Policy, e.DialogId, openGuard.AllowUpgrade, openGuard.SawErrorFailure);
+                if (decision.Handle) {
+                    try { responded = e.OverrideResult(decision.ResultCode); }
+                    catch (Exception ex) { Log("dialog_response_error", new { dialogId = e.DialogId, message = ex.Message }); }
+                    resultCode = responded ? (int?)decision.ResultCode : null;
+                    action = responded ? decision.Action : "override_rejected";
+                }
+                openGuard.RecordDialog(e.DialogId, dialogMsg, responded, resultCode, action);
+            } else if (currentJobId != null) {
+                var globalDecision = OpenDialogPolicy.DecideGlobalJobDialog(e.DialogId);
+                if (globalDecision.Handle) {
+                    try { responded = e.OverrideResult(globalDecision.ResultCode); }
+                    catch (Exception ex) { Log("dialog_response_error", new { dialogId = e.DialogId, message = ex.Message }); }
+                    resultCode = responded ? (int?)globalDecision.ResultCode : null;
+                    action = responded ? globalDecision.Action : "override_rejected";
+                }
             }
             Log("dialog_shown", new { dialogId = e.DialogId, type = e.GetType().Name,
-                message = task != null ? task.Message : message != null ? message.Message : null,
-                automaticResponse = responded, resultCode = responded ? (int?)2 : null,
-                action = responded ? "dismiss_then_rollback_managed_group" : "unhandled" });
+                message = dialogMsg,
+                automaticResponse = responded, resultCode = resultCode,
+                action = action });
         }
         private static string[] ElementIds(ICollection<ElementId> ids) { return ids.Select(i => i.ToString()).ToArray(); }
         private void OnFailures(object sender, FailuresProcessingEventArgs e) {
             try {
                 var accessor = e.GetFailuresAccessor();
                 var document = accessor.GetDocument();
-                foreach (var failure in accessor.GetFailureMessages()) Log("failure", new {
-                    documentId = Id(document), documentTitle = document.Title, documentPath = document.PathName,
-                    failureId = failure.GetFailureDefinitionId().Guid.ToString(), severity = failure.GetSeverity().ToString(),
-                    description = failure.GetDescriptionText(), elements = ElementIds(failure.GetFailingElementIds()),
-                    additionalElements = ElementIds(failure.GetAdditionalElementIds())
-                });
+                string safeDocPath = PolicyGuard.RedactPath(document.PathName);
+                var openGuard = openModelGuard;
+                if (openGuard != null && currentJobId != null) {
+                    bool deletedAnyWarning = false;
+                    bool hasNonWarning = false;
+                    foreach (var failure in accessor.GetFailureMessages()) {
+                        var severity = failure.GetSeverity();
+                        string fid = failure.GetFailureDefinitionId().Guid.ToString();
+                        string desc = failure.GetDescriptionText();
+                        string[] elems = ElementIds(failure.GetFailingElementIds());
+                        string[] addElems = ElementIds(failure.GetAdditionalElementIds());
+                        string automaticAction;
+                        if (openGuard.Policy == "auto" && severity == FailureSeverity.Warning) {
+                            accessor.DeleteWarning(failure);
+                            openGuard.RecordWarning(fid, desc, elems);
+                            deletedAnyWarning = true;
+                            automaticAction = "dismissed_open_warning";
+                        } else if (severity == FailureSeverity.Error || severity == FailureSeverity.DocumentCorruption) {
+                            openGuard.RecordError(fid, severity.ToString(), desc, elems);
+                            hasNonWarning = true;
+                            automaticAction = "unhandled_open_error";
+                        } else {
+                            automaticAction = "recorded_only";
+                        }
+                        Log("failure", new {
+                            documentId = Id(document), documentTitle = document.Title, documentPath = safeDocPath,
+                            failureId = fid, severity = severity.ToString(),
+                            description = desc, elements = elems,
+                            additionalElements = addElems,
+                            automaticAction = automaticAction
+                        });
+                    }
+                    if (openGuard.Policy == "auto" && deletedAnyWarning && !hasNonWarning) {
+                        e.SetProcessingResult(FailureProcessingResult.Continue);
+                    }
+                } else {
+                    foreach (var failure in accessor.GetFailureMessages()) Log("failure", new {
+                        documentId = Id(document), documentTitle = document.Title, documentPath = safeDocPath,
+                        failureId = failure.GetFailureDefinitionId().Guid.ToString(), severity = failure.GetSeverity().ToString(),
+                        description = failure.GetDescriptionText(), elements = ElementIds(failure.GetFailingElementIds()),
+                        additionalElements = ElementIds(failure.GetAdditionalElementIds())
+                    });
+                }
             } catch (Exception ex) { Log("capture_error", new { message = ex.Message }); }
         }
         public string GetName() { return "Revit Workspace queued job"; }
@@ -511,11 +576,12 @@ namespace RevitWorkspace {
                 if (args.mode != "normal" && args.mode != "detached_preserve_worksets" && args.mode != "detached_discard_worksets") throw new ArgumentException("Unsupported open mode");
                 string worksets = string.IsNullOrEmpty(args.worksets) ? "default" : args.worksets;
                 if (worksets != "default" && worksets != "close_all") throw new ArgumentException("Unsupported worksets option; expected default or close_all");
+                string openPolicy = OpenDialogPolicy.Validate(args.openDialogPolicy);
                 foreach (Document opened in app.Application.Documents)
                     if (!opened.IsLinked && string.Equals(opened.PathName, file, StringComparison.OrdinalIgnoreCase))
                         return new { alreadyOpen = true, background = !(app.ActiveUIDocument != null && SameDocument(app.ActiveUIDocument.Document, opened)), worksets = worksets, document = DocInfo(opened, app) };
+                int saved = 0, current = 0;
                 using (var info = BasicFileInfo.Extract(file)) {
-                    int saved, current;
                     if (!int.TryParse(info.Format, out saved) || !int.TryParse(version, out current)) throw new InvalidOperationException("Cannot verify Revit file version");
                     if (saved > current) throw new InvalidOperationException("Model requires Revit " + info.Format + "; this session is " + version);
                     if (saved < current && !args.allowUpgrade) throw new InvalidOperationException("Version mismatch. Start Revit " + info.Format + " or explicitly request allowUpgrade");
@@ -526,11 +592,27 @@ namespace RevitWorkspace {
                     if (args.mode == "detached_preserve_worksets") options.DetachFromCentralOption = DetachFromCentralOption.DetachAndPreserveWorksets;
                     else if (args.mode == "detached_discard_worksets") options.DetachFromCentralOption = DetachFromCentralOption.DetachAndDiscardWorksets;
                     if (worksets == "close_all") options.SetOpenWorksetsConfiguration(new WorksetConfiguration(WorksetConfigurationOption.CloseAllWorksets));
+                    if (openPolicy == "auto") {
+                        var schemaProp = typeof(OpenOptions).GetProperty("IgnoreExtensibleStorageSchemaConflict");
+                        if (schemaProp != null && schemaProp.CanWrite) schemaProp.SetValue(options, true);
+                    }
                     var modelPath = ModelPathUtils.ConvertUserVisiblePathToModelPath(file);
-                    Document doc = args.background
-                        ? app.Application.OpenDocumentFile(modelPath, options)
-                        : app.OpenAndActivateDocument(modelPath, options, false).Document;
-                    return new { alreadyOpen = false, background = args.background, worksets = worksets, document = DocInfo(doc, app), saved = false };
+                    var guard = new OpenModelGuard(openPolicy, args.allowUpgrade);
+                    Document doc;
+                    openModelGuard = guard;
+                    try {
+                        doc = args.background
+                            ? app.Application.OpenDocumentFile(modelPath, options)
+                            : app.OpenAndActivateDocument(modelPath, options, false).Document;
+                    } finally {
+                        openModelGuard = null;
+                    }
+                    return new {
+                        alreadyOpen = false, background = args.background, worksets = worksets,
+                        document = DocInfo(doc, app), saved = false,
+                        upgraded = saved < current, sourceVersion = saved.ToString(),
+                        openDialogPolicy = openPolicy, openDiagnostics = guard.ToReport()
+                    };
                 }
             }
             Document target = Target(app, args.documentId);
