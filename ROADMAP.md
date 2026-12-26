@@ -1,4 +1,4 @@
-# Revit Bridge v1.0 (`revit-bridge-rs`) — Roadmap & Architectural Decisions
+# Revit Bridge v1.1 (`revit-bridge-rs`) — Roadmap & Architectural Decisions
 
 > **Цель v1.0:** перенести MCP-ядро Revit Bridge на единый статический Rust-бинарник без внешних зависимостей, закрыть все архитектурные и security-пробелы, выявленные внешним аудитом и сравнением с конкурентами, и заложить стандарт 3-уровневого понимания 3D BIM-моделей для AI-агентов.
 
@@ -126,22 +126,23 @@
 - [x] Модуль HKLM GPO-политик и Path Redaction (скрытие локальных/UNC-путей)
 - [x] Прототип и набор автотестов Roslyn Security Sandbox (`tests/roslyn-sandbox`)
 
-### `v1.0` — Production Release (цель 5/5/5)
-- [ ] Миграция JS-движка в `revit-bridge-mcp` на QuickJS (`rquickjs`) с жёстким лимитом памяти **32 MiB** (`JS_SetMemoryLimit`)
-- [ ] Полная интеграция Roslyn Security Sandbox (`SemanticModel` allowlist/denylist) в C# Guarded Add-in (Revit 2021–2026: `net48` + `net8.0-windows`)
-- [ ] Реализация `revit_model_summary` (BIM Scene Graph в мм) и Spatial Queries (`in_room`, `near_element`, `in_box_mm`, `in_grid_box`)
-- [ ] Реализация Human-First Annotated Capture (`highlight`, `dimOthers`, `autoZoom`, маркеры `#1..#N`, режимы `returnImage: true/false`)
-- [ ] Двухфазный Script-Level Dry-Run + `confirmToken` в `ExecutionGuard` (строго без межходовых `TransactionGroup`)
-- [ ] MSI-установщик (Single-User & Multi-User / Intune / SCCM) + единый CLI-конфигуратор для **10+ AI-клиентов**
-- [ ] Мягкая (read-only) проверка обновлений и выпуск первого публичного релиза под MIT
+### `v1.0` — Production Release (выполнено — тег `v1.0.0`)
+- [x] Миграция JS-движка в `revit-bridge-mcp` на QuickJS (`rquickjs`) с жёстким лимитом памяти **32 MiB** (`JS_SetMemoryLimit`) — бинарник `1.48 МБ`, холодный старт `5.29 мс`
+- [x] Полная интеграция Roslyn Security Sandbox (`SemanticModel` allowlist/denylist, `27/27` тестов) в C# Guarded Add-in (Revit 2021–2027: `net48` + `net8.0-windows` + `net10.0-windows`)
+- [x] Реализация `revit_model_summary` (BIM Scene Graph в мм) и Spatial Queries (`in_room`, `near_element`, `in_box`, `by_level`)
+- [x] Реализация Human-First Annotated Capture (`highlight`, `dimOthers` с приглушением 2D-аннотаций, `autoZoom`, маркеры `#1..#N`, встроенная Studio-легенда, режимы `returnImage: true/false`)
+- [x] Двухфазный Script-Level Dry-Run + `confirmToken` в `ExecutionGuard` (строго без межходовых `TransactionGroup`)
+- [x] MSI-установщик (Single-User & Multi-User / Intune / SCCM) + единый CLI-конфигуратор для **11 AI-клиентов**
+- [x] Выпуск первого публичного релиза под лицензией MIT
 
-### `v1.1` — Enterprise Analytics & Revit 2027
-- [ ] On-demand SQLite Snapshot (`revit_snapshot_export`) + `revit.sql` (без always-on фоновой синхронизации)
-- [ ] Model Diff (сравнение двух снепшотов) и генерация Excel-реестра замечаний (QC Issue Register)
-- [ ] Поддержка **Revit 2027 (`net10.0`)**
-- [ ] Opt-in Streamable HTTP транспорт с Bearer-авторизацией
-- [ ] MCP Elicitation как progressive enhancement поверх `confirmToken`
-- [ ] Офлайн-чтение `.rvt` метаданных через `rvt-rs` напрямую из Rust-бинарника
+### `v1.1` — Offline `.rvt`, Enterprise Analytics & Revit 2027 (выполнено — тег `v1.1.0`)
+- [x] Офлайн-чтение `.rvt`/`.rfa` напрямую из Rust-бинарника через **`rvt` (`rvt-rs`, Apache-2.0)** без запуска Revit (`revit_offline_inspect`, `revit_offline_elements`, `revit_offline_export` в IFC4/glTF/SVG/CSV + офлайн-фоллбэк в `revit_inspect_model`)
+- [x] On-demand SQLite Snapshot (`revit_snapshot_export` + C# `SnapshotExporter.cs` + `revit_list_snapshots`) и строго read-only `revit_sql` (**без always-on фоновой синхронизации**)
+- [x] Model Diff (`revit_snapshot_diff` по `UniqueId`) и генерация оформленного Excel-реестра замечаний (`revit_export_issues` в `.xlsx` / OWASP-safe `.csv` / `.json`)
+- [x] Поддержка **Revit 2027 (`net10.0-windows`)** во всех сборках и MSI-установщиках
+- [x] Opt-in Streamable HTTP транспорт с Bearer-авторизацией и проверкой `Origin` (`revit-bridge serve --http <addr> [--token <secret>]`; `stdio` остаётся транспортом по умолчанию)
+- [x] MCP Elicitation (`2025-11-25`) как progressive enhancement поверх `confirmToken`
+- [x] Ручная read-only проверка обновлений (`revit-bridge check-update`, `doctor --check-update`, 0 фоновой телеметрии)
 
 ### `v1.2` — Headless Visuals & Team Ecosystem
 - [ ] Headless SVG / Three.js генератор аннотированных планов/аксонометрий для `background: true` (когда UI-вид Revit недоступен)

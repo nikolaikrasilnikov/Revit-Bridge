@@ -985,3 +985,833 @@ fn test_real_binary_stdio_mcp_and_cli_subcommands() {
     assert_eq!(r3_body["value"]["answer"], 42);
 }
 
+// =============================================================================
+// v1.1.0 Integration Tests
+// =============================================================================
+
+#[test]
+fn test_v110_catalog_has_48_operations_and_dts_methods() {
+    let catalog = Catalog::new();
+    assert_eq!(
+        catalog.all().len(),
+        48,
+        "v1.1.0 catalog must expose exactly 48 operations"
+    );
+    let dts = catalog.generate_dts(None, 0, None);
+    for method in [
+        "offlineInspect",
+        "offlineElements",
+        "offlineExport",
+        "snapshotExport",
+        "listSnapshots",
+        "sql",
+        "snapshotDiff",
+        "exportIssues",
+    ] {
+        assert!(
+            dts.contains(&format!("function {method}(")),
+            "Generated .d.ts missing method {method}"
+        );
+    }
+    // revit_inspect_model must now have optional sessionId
+    let inspect_op = catalog.get("revit_inspect_model").unwrap();
+    let sid_param = inspect_op
+        .params
+        .iter()
+        .find(|p| p.name == "sessionId")
+        .unwrap();
+    assert!(!sid_param.required, "revit_inspect_model.sessionId should be optional in v1.1.0");
+}
+
+#[test]
+fn test_v110_offline_rvt_inspect_elements_export_and_error_guards() {
+    let dir = tempdir().unwrap();
+    let ws = dir.path().join("work");
+    let st = dir.path().join("state");
+    fs::create_dir_all(&ws).unwrap();
+    fs::create_dir_all(&st).unwrap();
+
+    let cfg = BridgeConfig::for_dirs(ws.clone(), st.clone());
+    let mut policy = Policy::default();
+    policy.redact_paths = false;
+    let tokens = Arc::new(ConfirmTokenStore::new());
+    let mgr = RevitManager::new(cfg, policy, tokens);
+
+    // 1. Invalid (corrupt/non-CFB) .rvt file returns a clean error (works everywhere including CI)
+    let bogus = ws.join("corrupt.rvt");
+    fs::write(&bogus, b"not a valid OLE/CFB revit container").unwrap();
+    let bad_err = mgr
+        .dispatch("revit_offline_inspect", json!({ "path": "corrupt.rvt" }))
+        .unwrap_err();
+    assert!(
+        bad_err.to_lowercase().contains("failed") || bad_err.to_lowercase().contains("cfb"),
+        "Unexpected corrupt file error: {bad_err}"
+    );
+
+    // 2. Path traversal outside workspaceRoot is strictly rejected
+    let outside = dir.path().join("escape.rvt");
+    fs::write(&outside, b"outside").unwrap();
+    let trav_err = mgr
+        .dispatch("revit_offline_inspect", json!({ "path": "../escape.rvt" }))
+        .unwrap_err();
+    assert!(
+        trav_err.contains("workspaceRoot"),
+        "Expected workspaceRoot confinement error, got: {trav_err}"
+    );
+
+    // 3. Real corpus .rvt test when local fixture exists
+    let corpus_rvt = PathBuf::from(
+        r"D:\Projects\rvt-rs\corpus\tier1\architectural-2024\architectural-2024.rvt",
+    );
+    if corpus_rvt.is_file() {
+        let local_copy = ws.join("architectural-2024.rvt");
+        fs::copy(&corpus_rvt, &local_copy).unwrap();
+
+        // revit_offline_inspect
+        let insp = mgr
+            .dispatch(
+                "revit_offline_inspect",
+                json!({ "path": "architectural-2024.rvt" }),
+            )
+            .expect("offline inspect succeeds");
+        assert_eq!(insp["mode"], "offline");
+        assert_eq!(insp["savedVersion"], 2024);
+        assert_eq!(insp["sha256"].as_str().unwrap().len(), 64);
+        assert!(insp["bytes"].as_u64().unwrap() > 1000);
+
+        // revit_inspect_model WITHOUT sessionId auto-uses offline mode
+        let auto_insp = mgr
+            .dispatch(
+                "revit_inspect_model",
+                json!({ "path": "architectural-2024.rvt" }),
+            )
+            .expect("inspect_model offline fallback");
+        assert_eq!(auto_insp["mode"], "offline");
+        assert_eq!(auto_insp["savedVersion"], 2024);
+
+        // revit_offline_elements (honest diagnostics on synthetic tier1 fixture)
+        let elems = mgr
+            .dispatch(
+                "revit_offline_elements",
+                json!({ "path": "architectural-2024.rvt", "offset": 0, "limit": 20 }),
+            )
+            .expect("offline elements");
+        assert!(elems["total"].is_u64());
+        assert!(elems["elements"].is_array());
+        assert!(elems["diagnostics"].is_object());
+        assert_eq!(elems["diagnostics"]["input"]["revit_version"], 2024);
+
+        // revit_offline_export -> SVG and IFC
+        let svg_res = mgr
+            .dispatch(
+                "revit_offline_export",
+                json!({
+                    "path": "architectural-2024.rvt",
+                    "format": "svg",
+                    "outputPath": "exports/plan.svg"
+                }),
+            )
+            .expect("offline svg export");
+        assert_eq!(svg_res["format"], "svg");
+        assert!(svg_res["bytes"].as_u64().unwrap() > 50);
+        let svg_text = fs::read_to_string(ws.join("exports").join("plan.svg")).unwrap();
+        assert!(svg_text.contains("<svg"));
+
+        // Overwrite guard must block second write without overwrite: true
+        let ow_err = mgr
+            .dispatch(
+                "revit_offline_export",
+                json!({
+                    "path": "architectural-2024.rvt",
+                    "format": "svg",
+                    "outputPath": "exports/plan.svg"
+                }),
+            )
+            .unwrap_err();
+        assert!(ow_err.contains("overwrite"), "got: {ow_err}");
+
+        let ifc_res = mgr
+            .dispatch(
+                "revit_offline_export",
+                json!({
+                    "path": "architectural-2024.rvt",
+                    "format": "ifc",
+                    "outputPath": "exports/model.ifc"
+                }),
+            )
+            .expect("offline ifc export");
+        assert_eq!(ifc_res["format"], "ifc");
+        let ifc_text = fs::read_to_string(ws.join("exports").join("model.ifc")).unwrap();
+        assert!(ifc_text.contains("ISO-10303-21;"));
+
+        // Offline snapshot export -> SQLite + SQL query
+        let snap = mgr
+            .dispatch(
+                "revit_snapshot_export",
+                json!({
+                    "offlinePath": "architectural-2024.rvt",
+                    "snapshotName": "arch-2024"
+                }),
+            )
+            .expect("offline snapshot export");
+        assert_eq!(snap["source"], "offline");
+        let snap_id = snap["snapshotId"].as_str().unwrap();
+        let sql_res = mgr
+            .dispatch(
+                "revit_sql",
+                json!({
+                    "snapshotId": snap_id,
+                    "query": "SELECT key, value FROM meta WHERE key IN ('source', 'revit_version') ORDER BY key"
+                }),
+            )
+            .expect("sql on offline snapshot");
+        assert_eq!(sql_res["rowCount"], 2);
+        assert_eq!(sql_res["rows"][0]["key"], "revit_version");
+        assert_eq!(sql_res["rows"][0]["value"], "2024");
+        assert_eq!(sql_res["rows"][1]["key"], "source");
+        assert_eq!(sql_res["rows"][1]["value"], "offline");
+    }
+}
+
+#[test]
+fn test_v110_sqlite_snapshot_sql_guard_diff_and_excel_issues() {
+    use revit_bridge_mcp::analytics::{ingest_raw_snapshot, snapshot_raw_path};
+
+    let dir = tempdir().unwrap();
+    let ws = dir.path().join("work");
+    let st = dir.path().join("state");
+    fs::create_dir_all(&ws).unwrap();
+    fs::create_dir_all(&st).unwrap();
+
+    let cfg = BridgeConfig::for_dirs(ws.clone(), st.clone());
+    let mut policy = Policy::default();
+    policy.redact_paths = false;
+    let tokens = Arc::new(ConfirmTokenStore::new());
+    let mgr = RevitManager::new(cfg, policy, tokens);
+
+    // 1. Write two synthetic raw JSON snapshots and ingest into SQLite
+    fs::create_dir_all(st.join("snapshots")).unwrap();
+    let raw_before = json!({
+        "snapshotName": "baseline",
+        "source": "live",
+        "documentTitle": "Tower A.rvt",
+        "revitVersion": "2025",
+        "capturedUtc": "2026-01-01T10:00:00Z",
+        "levels": [
+            { "id": "10", "name": "Level 1", "elevationM": 0.0 },
+            { "id": "11", "name": "Level 2", "elevationM": 3.6 }
+        ],
+        "rooms": [
+            { "id": "200", "number": "101", "name": "Lobby", "level": "Level 1", "areaM2": 48.5 }
+        ],
+        "elements": [
+            { "id": "1001", "category": "Walls", "builtInCategory": "OST_Walls", "familyName": "Basic Wall", "typeName": "Wall 200mm", "name": "Wall A", "level": "Level 1", "params": { "FireRating": "1HR" } },
+            { "id": "1002", "category": "Walls", "builtInCategory": "OST_Walls", "familyName": "Basic Wall", "typeName": "Wall 150mm", "name": "Wall B", "level": "Level 1" },
+            { "id": "1003", "category": "Doors", "builtInCategory": "OST_Doors", "familyName": "Single-Flush", "typeName": "900x2100", "name": "Door 1", "level": "Level 1" }
+        ],
+        "warnings": [
+            { "guid": "w-1", "severity": "Warning", "description": "Highlighted walls overlap.", "elementIds": ["1001", "1002"] }
+        ]
+    });
+    fs::write(
+        snapshot_raw_path(&st, "snap-before").unwrap(),
+        serde_json::to_vec_pretty(&raw_before).unwrap(),
+    )
+    .unwrap();
+    let s1 = ingest_raw_snapshot(&st, "snap-before").expect("ingest before");
+    assert_eq!(s1["elementCount"], 3);
+    assert_eq!(s1["warningsCount"], 1);
+
+    let raw_after = json!({
+        "snapshotName": "revision-2",
+        "source": "live",
+        "documentTitle": "Tower A.rvt",
+        "revitVersion": "2025",
+        "capturedUtc": "2026-01-02T10:00:00Z",
+        "levels": [
+            { "id": "10", "name": "Level 1", "elevationM": 0.0 }
+        ],
+        "elements": [
+            { "id": "1001", "category": "Walls", "builtInCategory": "OST_Walls", "familyName": "Basic Wall", "typeName": "Wall 250mm", "name": "Wall A", "level": "Level 1", "params": { "FireRating": "2HR" } },
+            { "id": "1003", "category": "Doors", "builtInCategory": "OST_Doors", "familyName": "Single-Flush", "typeName": "900x2100", "name": "Door 1", "level": "Level 1" },
+            { "id": "1004", "category": "Windows", "builtInCategory": "OST_Windows", "familyName": "Fixed", "typeName": "1200x1500", "name": "Win 1", "level": "Level 2" }
+        ],
+        "warnings": []
+    });
+    fs::write(
+        snapshot_raw_path(&st, "snap-after").unwrap(),
+        serde_json::to_vec_pretty(&raw_after).unwrap(),
+    )
+    .unwrap();
+    let s2 = ingest_raw_snapshot(&st, "snap-after").expect("ingest after");
+    assert_eq!(s2["elementCount"], 3);
+
+    // 2. revit_list_snapshots
+    let listed = mgr.dispatch("revit_list_snapshots", json!({})).unwrap();
+    assert_eq!(listed["count"], 2);
+
+    // 3. revit_sql: valid SELECT & CTE work
+    let q_ok = mgr
+        .dispatch(
+            "revit_sql",
+            json!({
+                "snapshotId": "snap-before",
+                "query": "SELECT id, type_name FROM elements WHERE built_in_category = 'OST_Walls' ORDER BY id"
+            }),
+        )
+        .expect("valid SELECT");
+    assert_eq!(q_ok["rowCount"], 2);
+    assert_eq!(q_ok["truncated"], false);
+    assert_eq!(q_ok["rows"][0]["id"], "1001");
+    assert_eq!(q_ok["rows"][0]["type_name"], "Wall 200mm");
+
+    let q_cte = mgr
+        .dispatch(
+            "revit_sql",
+            json!({
+                "snapshotId": "snap-before",
+                "query": "WITH w AS (SELECT * FROM elements WHERE category = 'Walls') SELECT COUNT(*) AS total FROM w"
+            }),
+        )
+        .expect("valid WITH CTE");
+    assert_eq!(q_cte["rows"][0]["total"], 2);
+
+    // 4. revit_sql: mutating / multi-statement queries MUST BE BLOCKED
+    for bad_sql in [
+        "DROP TABLE elements",
+        "DELETE FROM elements",
+        "INSERT INTO meta (key, value) VALUES ('x', 'y')",
+        "UPDATE elements SET level = 'L9'",
+        "SELECT 1; DROP TABLE elements",
+        "PRAGMA writable_schema = ON",
+    ] {
+        let err = mgr
+            .dispatch(
+                "revit_sql",
+                json!({ "snapshotId": "snap-before", "query": bad_sql }),
+            )
+            .expect_err(&format!("SQL should have been blocked: {bad_sql}"));
+        assert!(
+            err.contains("Read-only") || err.contains("Multiple SQL"),
+            "Unexpected error for '{bad_sql}': {err}"
+        );
+    }
+
+    // 5. revit_snapshot_diff: detects added (1004), removed (1002), modified (1001), unchanged (1003)
+    let diff = mgr
+        .dispatch(
+            "revit_snapshot_diff",
+            json!({
+                "beforeSnapshotId": "snap-before",
+                "afterSnapshotId": "snap-after"
+            }),
+        )
+        .expect("snapshot diff");
+    assert_eq!(diff["summary"]["addedCount"], 1);
+    assert_eq!(diff["summary"]["removedCount"], 1);
+    assert_eq!(diff["summary"]["modifiedCount"], 1);
+    assert_eq!(diff["summary"]["unchangedCount"], 1);
+    assert_eq!(diff["added"][0]["id"], "1004");
+    assert_eq!(diff["removed"][0]["id"], "1002");
+    assert_eq!(diff["modified"][0]["id"], "1001");
+    assert_eq!(diff["modified"][0]["changes"]["typeName"]["before"], "Wall 200mm");
+    assert_eq!(diff["modified"][0]["changes"]["typeName"]["after"], "Wall 250mm");
+
+    // 6. revit_export_issues -> .xlsx (real PK zip), .csv, .json
+    let issues_payload = json!([
+        {
+            "id": "QA-001",
+            "severity": "Critical",
+            "category": "Walls",
+            "elementIds": ["1001", "1002"],
+            "level": "Level 1 / Grid A-3",
+            "title": "Overlapping fire-rated walls",
+            "description": "Two walls share identical centerline.",
+            "status": "Open",
+            "screenshot": "shots/qa-001.png"
+        },
+        {
+            "id": "QA-002",
+            "severity": "Medium",
+            "category": "Doors",
+            "elementIds": ["1003"],
+            "level": "Level 1",
+            "title": "Missing fire rating parameter",
+            "description": "=HYPERLINK(\"http://evil\") formula test",
+            "status": "In Review"
+        },
+        {
+            "id": "QA-003",
+            "severity": "Low",
+            "category": "Windows",
+            "elementIds": ["1004"],
+            "level": "Level 2",
+            "title": "Sill height mismatch",
+            "description": "Check sill elevation.",
+            "status": "Resolved"
+        }
+    ]);
+
+    let xlsx_res = mgr
+        .dispatch(
+            "revit_export_issues",
+            json!({
+                "title": "QA Audit R2",
+                "issues": issues_payload,
+                "format": "xlsx",
+                "path": "reports/issues.xlsx"
+            }),
+        )
+        .expect("export xlsx");
+    assert_eq!(xlsx_res["format"], "xlsx");
+    assert_eq!(xlsx_res["issueCount"], 3);
+    assert_eq!(xlsx_res["sha256"].as_str().unwrap().len(), 64);
+    let xlsx_bytes = fs::read(ws.join("reports").join("issues.xlsx")).unwrap();
+    assert!(xlsx_bytes.len() > 1000, "xlsx should be non-trivial zip");
+    assert_eq!(&xlsx_bytes[..4], b"PK\x03\x04", "xlsx must start with ZIP PK header");
+
+    let csv_res = mgr
+        .dispatch(
+            "revit_export_issues",
+            json!({
+                "issues": issues_payload,
+                "format": "csv",
+                "path": "reports/issues.csv"
+            }),
+        )
+        .expect("export csv");
+    assert_eq!(csv_res["format"], "csv");
+    let csv_text = fs::read_to_string(ws.join("reports").join("issues.csv")).unwrap();
+    assert!(csv_text.contains("ID,Severity,Category,Element IDs"));
+    assert!(csv_text.contains("'=HYPERLINK"), "CSV formula injection must be neutralized");
+
+    let json_res = mgr
+        .dispatch(
+            "revit_export_issues",
+            json!({
+                "issues": issues_payload,
+                "format": "json",
+                "path": "reports/issues.json"
+            }),
+        )
+        .expect("export json");
+    assert_eq!(json_res["format"], "json");
+    let json_parsed: Value =
+        serde_json::from_str(&fs::read_to_string(ws.join("reports").join("issues.json")).unwrap())
+            .unwrap();
+    assert_eq!(json_parsed["issueCount"], 3);
+
+    // 7. Live revit_snapshot_export -> completed job -> automatic SQLite ingestion via revit_job
+    let sid = Uuid::new_v4().to_string();
+    let sess_dir = st.join("sessions").join(&sid);
+    fs::create_dir_all(sess_dir.join("results")).unwrap();
+    fs::write(
+        sess_dir.join("session.json"),
+        serde_json::to_vec_pretty(&json!({
+            "sessionId": sid,
+            "pid": std::process::id(),
+            "version": "2025",
+            "heartbeatUtc": Utc::now().to_rfc3339()
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let doc_id = Uuid::new_v4().to_string();
+    let queued = mgr
+        .dispatch(
+            "revit_snapshot_export",
+            json!({
+                "sessionId": sid,
+                "documentId": doc_id,
+                "snapshotName": "live-auto"
+            }),
+        )
+        .expect("queue live snapshot_export");
+    assert_eq!(queued["status"], "queued");
+    let job_id = queued["jobId"].as_str().unwrap();
+    let auto_snap_id = queued["snapshotId"].as_str().unwrap();
+    let raw_dest = PathBuf::from(queued["rawPath"].as_str().unwrap());
+
+    // Simulate C# add-in writing raw JSON & completed job result
+    fs::write(
+        &raw_dest,
+        serde_json::to_vec(&json!({
+            "snapshotName": "live-auto",
+            "source": "live",
+            "documentTitle": "LiveModel.rvt",
+            "revitVersion": "2025",
+            "elements": [
+                { "id": "501", "category": "Columns", "builtInCategory": "OST_StructuralColumns", "typeName": "UC 254x254" }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        sess_dir.join("results").join(format!("{job_id}.json")),
+        serde_json::to_vec(&json!({
+            "jobId": job_id,
+            "status": "completed",
+            "result": { "snapshotId": auto_snap_id }
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    // Polling revit_job automatically ingests .raw.json -> .sqlite!
+    let polled = mgr
+        .dispatch("revit_job", json!({ "sessionId": sid, "jobId": job_id }))
+        .expect("poll completed snapshot job");
+    assert_eq!(polled["snapshot"]["snapshotId"], auto_snap_id);
+    assert_eq!(polled["snapshot"]["elementCount"], 1);
+    let q_live = mgr
+        .dispatch(
+            "revit_sql",
+            json!({ "snapshotId": auto_snap_id, "query": "SELECT id, type_name FROM elements" }),
+        )
+        .expect("sql on auto-ingested live snapshot");
+    assert_eq!(q_live["rows"][0]["id"], "501");
+    assert_eq!(q_live["rows"][0]["type_name"], "UC 254x254");
+}
+
+#[test]
+fn test_v110_streamable_http_auth_origin_and_mcp_dispatch() {
+    use revit_bridge_mcp::http_transport::spawn_http_server;
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+
+    fn http_exchange(addr: std::net::SocketAddr, raw_req: &str) -> (u16, String, String) {
+        let mut stream = TcpStream::connect(addr).expect("connect http");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        stream.write_all(raw_req.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        let mut buf = Vec::new();
+        stream.read_to_end(&mut buf).unwrap();
+        let text = String::from_utf8_lossy(&buf).to_string();
+        let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+        let code = head
+            .lines()
+            .next()
+            .and_then(|l| l.split_whitespace().nth(1))
+            .and_then(|s| s.parse::<u16>().ok())
+            .unwrap_or(0);
+        (code, head.to_string(), body.to_string())
+    }
+
+    let (_dir, server) = make_test_server(Toolset::Code);
+    let token = "secret-test-bearer-token-v110".to_string();
+    let handle = spawn_http_server("127.0.0.1:0", Arc::new(server), token.clone())
+        .expect("spawn http server");
+    let addr = handle.local_addr();
+
+    // 1. GET /health -> 200 OK
+    let (code, _h, body) = http_exchange(
+        addr,
+        &format!("GET /health HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n\r\n"),
+    );
+    assert_eq!(code, 200);
+    let health: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(health["ok"], true);
+    assert_eq!(health["version"], "1.1.0");
+    assert_eq!(health["transport"], "streamable-http");
+
+    // 2. Missing Bearer -> 401
+    let init_payload = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": { "protocolVersion": MCP_PROTOCOL_VERSION }
+    })
+    .to_string();
+    let (code, _h, _b) = http_exchange(
+        addr,
+        &format!(
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            init_payload.len(),
+            init_payload
+        ),
+    );
+    assert_eq!(code, 401);
+
+    // 3. Wrong Bearer -> 401
+    let (code, _h, _b) = http_exchange(
+        addr,
+        &format!(
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer wrong-token\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            init_payload.len(),
+            init_payload
+        ),
+    );
+    assert_eq!(code, 401);
+
+    // 4. External browser Origin -> 403 Forbidden (DNS rebinding guard)
+    let (code, _h, _b) = http_exchange(
+        addr,
+        &format!(
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nOrigin: https://evil.example.com\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            init_payload.len(),
+            init_payload
+        ),
+    );
+    assert_eq!(code, 403);
+
+    // 5. Valid Bearer + localhost Origin -> 200 OK for initialize + MCP-Protocol-Version header
+    let (code, head, body) = http_exchange(
+        addr,
+        &format!(
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nOrigin: http://localhost:3000\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            init_payload.len(),
+            init_payload
+        ),
+    );
+    assert_eq!(code, 200);
+    assert!(head.contains(&format!("MCP-Protocol-Version: {MCP_PROTOCOL_VERSION}")));
+    let init_resp: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(init_resp["result"]["serverInfo"]["version"], "1.1.0");
+
+    // 6. Valid Bearer -> tools/list 200 OK
+    let list_payload = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }).to_string();
+    let (code, _h, body) = http_exchange(
+        addr,
+        &format!(
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            list_payload.len(),
+            list_payload
+        ),
+    );
+    assert_eq!(code, 200);
+    let list_resp: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(list_resp["result"]["tools"].as_array().unwrap().len(), 2);
+
+    // 7. JSON-RPC notification (no id) -> 202 Accepted
+    let notif = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }).to_string();
+    let (code, _h, _b) = http_exchange(
+        addr,
+        &format!(
+            "POST /mcp HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            notif.len(),
+            notif
+        ),
+    );
+    assert_eq!(code, 202);
+
+    handle.shutdown();
+}
+
+#[test]
+fn test_v110_mcp_elicitation_capability_and_dry_run_schema() {
+    let (_dir, server) = make_test_server(Toolset::Code);
+
+    // 1. Client without elicitation -> false
+    let init_no = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": { "protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {} }
+        }))
+        .unwrap();
+    assert_eq!(init_no["result"]["serverInfo"]["elicitationSupported"], false);
+
+    // 2. Client advertising capabilities.elicitation -> true
+    let init_yes = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": MCP_PROTOCOL_VERSION,
+                "capabilities": { "elicitation": { "form": {} } }
+            }
+        }))
+        .unwrap();
+    assert_eq!(init_yes["result"]["serverInfo"]["elicitationSupported"], true);
+
+    // 3. revit://policy resource reflects elicitationSupported: true
+    let pol = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "resources/read",
+            "params": { "uri": "revit://policy" }
+        }))
+        .unwrap();
+    let pol_json: Value =
+        serde_json::from_str(pol["result"]["contents"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(pol_json["elicitationSupported"], true);
+
+    // 4. dryRun code_mode returns elicitationSchema alongside confirmToken
+    let dry = server
+        .handle_message(&json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "revit_code_mode",
+                "arguments": {
+                    "code": "await revit.saveModel({ sessionId: '11111111-1111-4111-8111-111111111111', documentId: '22222222-2222-4222-8222-222222222222', expectedPath: '', authorizeSave: true }); return 'ok';",
+                    "dryRun": true
+                }
+            }
+        }))
+        .unwrap();
+    let body: Value =
+        serde_json::from_str(dry["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(body["status"], "completed");
+    assert_eq!(body["clientSupportsElicitation"], true);
+    let token = body["confirmToken"].as_str().unwrap();
+    assert_eq!(body["elicitationSchema"]["mode"], "form");
+    assert_eq!(
+        body["elicitationSchema"]["requestedSchema"]["properties"]["confirm"]["type"],
+        "boolean"
+    );
+    assert_eq!(
+        body["elicitationSchema"]["requestedSchema"]["properties"]["confirmToken"]["default"],
+        token
+    );
+}
+
+#[test]
+fn test_v110_manual_check_update_cli_with_mock_endpoint() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::process::Command;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let mock_srv = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let mut req_buf = [0u8; 1024];
+            let _ = stream.read(&mut req_buf);
+            let body = json!({
+                "tag_name": "v9.9.9",
+                "html_url": "https://github.com/example/revit-bridge/releases/tag/v9.9.9",
+                "published_at": "2026-12-26T00:00:00Z"
+            })
+            .to_string();
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        }
+    });
+
+    let bin = env!("CARGO_BIN_EXE_revit-bridge");
+    let out = Command::new(bin)
+        .args(["check-update", "--json"])
+        .env("REVIT_BRIDGE_UPDATE_URL", format!("http://{addr}/latest"))
+        .output()
+        .expect("run check-update");
+    assert!(out.status.success());
+    let parsed: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(parsed["status"], "update_available");
+    assert_eq!(parsed["currentVersion"], "1.1.0");
+    assert_eq!(parsed["latestVersion"], "9.9.9");
+    mock_srv.join().unwrap();
+}
+
+#[test]
+fn test_v110_csharp_snapshot_exporter_contract_ingestion() {
+    let dir = tempdir().unwrap();
+    let state_root = dir.path().join("state");
+    let snap_dir = state_root.join("snapshots");
+    fs::create_dir_all(&snap_dir).unwrap();
+
+    // Exact JSON schema emitted by bridge/SnapshotExporter.cs
+    let raw_payload = json!({
+        "snapshotId": "cs-live-001",
+        "name": "Snowdon Live Check",
+        "source": "live",
+        "meta": {
+            "documentTitle": "Snowdon Towers Sample Architectural",
+            "documentPath": "<USERPROFILE>\\Models\\Snowdon.rvt",
+            "revitVersion": "2025",
+            "bridgeVersion": "1.1.0",
+            "capturedUtc": "2026-12-26T08:00:00Z",
+            "units": { "length": "mm", "area": "m2", "volume": "m3" }
+        },
+        "levels": [
+            { "id": "311", "name": "Level 1", "elevationMm": 3600.0 }
+        ],
+        "rooms": [
+            {
+                "id": "501",
+                "number": "101",
+                "name": "Lobby",
+                "level": "Level 1",
+                "areaM2": 42.5,
+                "bboxMm": { "min": [0.0, 0.0, 3600.0], "max": [8500.0, 5000.0, 6800.0] }
+            }
+        ],
+        "elements": [
+            {
+                "id": "1001",
+                "uniqueId": "u-wall-1",
+                "category": "Walls",
+                "builtInCategory": "OST_Walls",
+                "family": "Basic Wall",
+                "typeName": "Exterior - 300mm",
+                "level": "Level 1",
+                "phase": "New Construction",
+                "workset": "Architecture",
+                "areaM2": 24.0,
+                "volumeM3": 7.2,
+                "lengthMm": 8000.0,
+                "bboxMm": { "min": [100.0, 200.0, 3600.0], "max": [8100.0, 500.0, 6600.0] },
+                "parameters": { "Mark": "W-01", "Fire Rating": "REI 60" }
+            }
+        ],
+        "warnings": [
+            {
+                "guid": "aaaa-bbbb",
+                "severity": "Warning",
+                "description": "Highlighted walls overlap.",
+                "elementIds": ["1001"]
+            }
+        ]
+    });
+    fs::write(
+        snap_dir.join("cs-live-001.raw.json"),
+        serde_json::to_vec(&raw_payload).unwrap(),
+    )
+    .unwrap();
+
+    let receipt = revit_bridge_mcp::analytics::ingest_raw_snapshot(&state_root, "cs-live-001")
+        .expect("ingest C# snapshot");
+    assert_eq!(receipt["capturedUtc"], "2026-12-26T08:00:00Z");
+    assert_eq!(receipt["levelCount"], 1);
+    assert_eq!(receipt["roomCount"], 1);
+    assert_eq!(receipt["elementCount"], 1);
+    assert_eq!(receipt["warningsCount"], 1);
+
+    let lv_q = revit_bridge_mcp::analytics::query_sql(
+        &state_root,
+        &json!({
+            "snapshotId": "cs-live-001",
+            "query": "SELECT name, elevation_m FROM levels"
+        }),
+    )
+    .expect("query levels");
+    assert_eq!(lv_q["rows"][0]["name"], "Level 1");
+    assert!((lv_q["rows"][0]["elevation_m"].as_f64().unwrap() - 3.6).abs() < 1e-6);
+
+    let el_q = revit_bridge_mcp::analytics::query_sql(
+        &state_root,
+        &json!({
+            "snapshotId": "cs-live-001",
+            "query": "SELECT family_name, phase_created, bbox_min_x, bbox_max_z FROM elements WHERE id = '1001'"
+        }),
+    )
+    .expect("query elements");
+    assert_eq!(el_q["rows"][0]["family_name"], "Basic Wall");
+    assert_eq!(el_q["rows"][0]["phase_created"], "New Construction");
+    assert!((el_q["rows"][0]["bbox_min_x"].as_f64().unwrap() - 100.0).abs() < 1e-6);
+    assert!((el_q["rows"][0]["bbox_max_z"].as_f64().unwrap() - 6600.0).abs() < 1e-6);
+}
+
+
+

@@ -559,12 +559,21 @@ pub fn run_code_mode(
             });
             let ok = parsed.get("ok").and_then(Value::as_bool).unwrap_or(false);
             if !ok {
-                return json!({
+                let err_msg = parsed
+                    .get("error")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Script failed");
+                let mut fail_resp = json!({
                     "runId": run_id,
                     "status": "failed",
-                    "error": parsed.get("error").and_then(Value::as_str).unwrap_or("Script failed"),
+                    "error": err_msg,
                     "calls": st.calls,
                 });
+                if err_msg.contains("RequireConfirmForWrites") {
+                    fail_resp["requiresConfirmation"] = json!(true);
+                    fail_resp["elicitationSchema"] = build_elicitation_schema(None, 0);
+                }
+                return fail_resp;
             }
 
             let mut response = json!({
@@ -596,11 +605,49 @@ pub fn run_code_mode(
                 response["confirmTokenSha256"] = json!(tok.sha256);
                 response["confirmTokenExpiresUtc"] = json!(tok.expires_utc);
                 response["confirmTokenTtlSeconds"] = json!(tok.ttl_seconds);
+                response["elicitationSchema"] =
+                    build_elicitation_schema(Some(&tok.token), st.planned_mutations.len());
             }
 
             response
         }
     }
+}
+
+/// Build an MCP 2025-11-25 Elicitation form schema so Elicitation-capable hosts can render
+/// a native confirmation dialog while standard clients continue using `confirmToken`.
+pub fn build_elicitation_schema(confirm_token: Option<&str>, mutation_count: usize) -> Value {
+    let message = match confirm_token {
+        Some(_) => format!(
+            "Approve committing {mutation_count} planned Revit mutation(s) with the single-use confirmToken."
+        ),
+        None => "Mutations require confirmation: run with dryRun: true to preview and obtain a single-use confirmToken.".to_string(),
+    };
+    let mut token_prop = json!({
+        "type": "string",
+        "title": "Confirmation Token",
+        "description": "Single-use SHA-256 confirmToken bound to the exact dry-run script and args."
+    });
+    if let Some(tok) = confirm_token {
+        token_prop["default"] = json!(tok);
+    }
+    json!({
+        "mode": "form",
+        "message": message,
+        "requestedSchema": {
+            "type": "object",
+            "properties": {
+                "confirm": {
+                    "type": "boolean",
+                    "title": "Confirm Revit Mutation",
+                    "description": "Set true to authorize committing the exact previewed script.",
+                    "default": false
+                },
+                "confirmToken": token_prop
+            },
+            "required": ["confirm", "confirmToken"]
+        }
+    })
 }
 
 fn format_caught_exception(ctx: &rquickjs::Ctx<'_>) -> Option<String> {

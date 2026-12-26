@@ -1,8 +1,12 @@
 [package]
 name = "revit-bridge-mcp"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
-description = "Zero-dependency Rust MCP server for Autodesk Revit Bridge with JS Code Mode 2.0 sandbox"
+description = "Zero-dependency Rust MCP server for Autodesk Revit Bridge with JS Code Mode 2.0 sandbox, offline RVT reader, SQLite analytics & Streamable HTTP"
+
+[features]
+default = ["offline-rvt"]
+offline-rvt = ["dep:rvt"]
 
 [[bin]]
 name = "revit-bridge"
@@ -17,6 +21,9 @@ uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 base64 = "0.22"
 toml_edit = "0.22"
+rvt = { version = "0.31", optional = true }
+rusqlite = { version = "0.32", features = ["bundled"] }
+rust_xlsxwriter = "0.84"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

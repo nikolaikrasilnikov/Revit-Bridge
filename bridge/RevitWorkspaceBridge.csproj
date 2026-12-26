@@ -55,6 +55,7 @@
     <Compile Include="CaptureView.cs" />
     <Compile Include="AnnotatedCapture.cs" />
     <Compile Include="SpatialContext.cs" />
+    <Compile Include="SnapshotExporter.cs" />
     <Compile Include="RibbonUi.cs" />
     <Compile Include="AssemblyResolver.cs" Condition="'$(IsNetFx)' == 'true'" />
   </ItemGroup>

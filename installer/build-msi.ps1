@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [switch]$SkipRustBuild,
     [switch]$SkipBridgeBuild,
     [ValidateSet('perUser', 'perMachine')]
@@ -196,7 +196,7 @@ if (-not $SkipBridgeBuild) {
 Write-Host "`n[4/5] Staging Rust binary, docs, and installer helper..." -ForegroundColor Yellow
 Copy-Item -LiteralPath $rustExePath -Destination (Join-Path $stageDir 'revit-bridge.exe') -Force
 
-foreach ($doc in @('LICENSE', 'README.md', 'README.ru.md')) {
+foreach ($doc in @('LICENSE', 'THIRD_PARTY.md', 'README.md', 'README.ru.md')) {
     $srcDoc = Join-Path $RepoRoot $doc
     if (-not (Test-Path -LiteralPath $srcDoc)) {
         throw "Required documentation file missing: $srcDoc"

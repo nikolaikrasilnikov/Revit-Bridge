@@ -5,6 +5,7 @@ use crate::revit_ops::{OperationDispatcher, RevitManager};
 use crate::security::{get_read_only_state, redact_json_value, ConfirmTokenStore, Policy};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 pub const MCP_PROTOCOL_VERSION: &str = "2025-11-25";
@@ -15,6 +16,7 @@ pub struct McpServer {
     pub toolset: Toolset,
     pub policy: Policy,
     pub confirm_tokens: Arc<ConfirmTokenStore>,
+    pub client_supports_elicitation: AtomicBool,
 }
 
 impl McpServer {
@@ -30,7 +32,12 @@ impl McpServer {
             toolset,
             policy,
             confirm_tokens,
+            client_supports_elicitation: AtomicBool::new(false),
         }
+    }
+
+    pub fn client_supports_elicitation(&self) -> bool {
+        self.client_supports_elicitation.load(Ordering::SeqCst)
     }
 
     pub fn run_stdio(&self) -> io::Result<()> {
@@ -101,7 +108,14 @@ impl McpServer {
         })
     }
 
-    fn handle_initialize(&self, _params: &Value) -> Value {
+    fn handle_initialize(&self, params: &Value) -> Value {
+        let elicitation_supported = params
+            .pointer("/capabilities/elicitation")
+            .map(|v| !v.is_null() && v != &Value::Bool(false))
+            .unwrap_or(false);
+        self.client_supports_elicitation
+            .store(elicitation_supported, Ordering::SeqCst);
+
         json!({
             "protocolVersion": MCP_PROTOCOL_VERSION,
             "capabilities": {
@@ -113,6 +127,7 @@ impl McpServer {
                 "version": env!("CARGO_PKG_VERSION"),
                 "jsEngine": JS_ENGINE_NAME,
                 "toolset": self.toolset.as_str(),
+                "elicitationSupported": elicitation_supported,
             },
             "instructions": "Use revit_tools (default format='dts') to inspect typed revit.* methods, then run revit_code_mode with async JS (use dryRun:true before mutations to preview and receive a single-use confirmToken).",
         })
@@ -208,6 +223,10 @@ impl McpServer {
                         &self.policy,
                         &self.confirm_tokens,
                     );
+                    if res.get("elicitationSchema").is_some() {
+                        res["clientSupportsElicitation"] =
+                            json!(self.client_supports_elicitation());
+                    }
                     if self.policy.redact_paths {
                         redact_json_value(&mut res);
                     }
@@ -365,6 +384,7 @@ impl McpServer {
                     "readOnlyLock": ro,
                     "jsEngine": JS_ENGINE_NAME,
                     "toolset": self.toolset.as_str(),
+                    "elicitationSupported": self.client_supports_elicitation(),
                     "confirmTokens": self.confirm_tokens.status(None),
                 });
                 Ok(json!({

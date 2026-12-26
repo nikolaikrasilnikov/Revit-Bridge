@@ -70,6 +70,12 @@ namespace RevitWorkspace {
         public bool autoZoom { get; set; }
         public bool markers { get; set; }
         public bool? showLegend { get; set; }
+        // v1.1 Model Snapshot Export arguments
+        public string snapshotId { get; set; }
+        public string snapshotName { get; set; }
+        public string rawPath { get; set; }
+        public bool? includeParameters { get; set; }
+        public string[] parameterNames { get; set; }
     }
     public class Request {
         public string jobId { get; set; }
@@ -143,7 +149,7 @@ namespace RevitWorkspace {
         private string sessionId, sessionDir, version, startedUtc, packageRoot;
         private PipeChannel pipeChannel;
         internal string SessionId { get { return sessionId; } }
-        internal string BridgeVersion { get { return "1.0.0"; } }
+        internal string BridgeVersion { get { return "1.1.0"; } }
         internal string Runtime { get { return RuntimeName; } }
         internal string WorkspaceRoot { get { return settings == null ? "" : settings.workspaceRoot; } }
         internal string StateRoot { get { return settings == null ? "" : settings.stateRoot; } }
@@ -288,7 +294,7 @@ namespace RevitWorkspace {
                 capabilities = new { atomicJobClaims = true, chunkWarningRollback = true, warningDiagnostics = true, warningDialogGroupRollback = true,
                     guardedExecution = true, protectedQueries = true, apiCatalog = true, preservation = true, saveModel = true, ifcExport = true, authorizedWarningPolicy = true,
                     backgroundOpen = true, worksetControl = true, namedPipe = PipeName != null, viewCapture = true, savedTools = true, readOnlyLock = true,
-                    roslynSandbox = true, spatialContext = true, annotatedCapture = true, policyGuard = true },
+                    roslynSandbox = true, spatialContext = true, annotatedCapture = true, policyGuard = true, snapshotExport = true },
                 privateMemoryBytes = process.PrivateMemorySize64, workingSetBytes = process.WorkingSet64
                 };
                 }
@@ -473,7 +479,7 @@ namespace RevitWorkspace {
             var args = request.args ?? new Arguments();
             if (request.operation == "workflow") return workflow.Apply(args.action, args.workflowId, args.owner, args.ttlSeconds, DateTime.UtcNow);
             bool readOnly = request.operation == "list_documents" || request.operation == "inspect_model" || request.operation == "warnings" || request.operation == "check_preservation" || request.operation == "capture_view" ||
-                request.operation == "model_summary" || request.operation == "spatial_query" ||
+                request.operation == "model_summary" || request.operation == "spatial_query" || request.operation == "snapshot_export" ||
                 (request.operation == "execute_code" && (args.transactionMode == "query" || args.transactionMode == "none"));
             if (request.operation == "execute_code" && !PolicyGuard.AllowExecuteCode)
                 throw new InvalidOperationException("MCP_POLICY_DISABLED: execute_code is disabled by enterprise policy (AllowExecuteCode=0)");
@@ -551,6 +557,7 @@ namespace RevitWorkspace {
             if (request.operation == "capture_view") return AnnotatedCapture.Capture(app, target, args, settings.workspaceRoot, sessionDir, request.jobId);
             if (request.operation == "model_summary") return SpatialContext.ModelSummary(app, target, args, DocInfo(target, app));
             if (request.operation == "spatial_query") return SpatialContext.SpatialQuery(app, target, args);
+            if (request.operation == "snapshot_export") return SnapshotExporter.Export(target, args, settings.stateRoot, version, BridgeVersion);
             if (request.operation == "warnings") {
                 int limit = Math.Max(1, Math.Min(500, args.limit));
                 var warnings = target.GetWarnings();

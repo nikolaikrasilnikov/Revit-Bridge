@@ -11,23 +11,27 @@ OUT = Path(__file__).resolve().parents[1] / "docs" / "architecture"
 
 ARCH_TEXT = {
     "en": dict(
-        title="Architecture & Data Flow",
-        badge="1.48 MB · 0 deps · Revit 2021–2027 · MIT",
+        title="Architecture & Data Flow (v1.1)",
+        badge="v1.1 · 0 deps · Revit 2021–2027 · Offline .rvt · MIT",
         z_client="AI Client (11 supported)",
         z_server="Local Rust MCP Server (revit-bridge.exe)",
         z_revit="Autodesk Revit (2021–2027 · net48 / net8 / net10)",
         agent="AI Agent",
         agent_sub="Claude · Cursor · Codex · VS Code · CLI",
         mcp="MCP 2025-11-25",
-        mcp_sub="stdio JSON-RPC · Annotations · Resources",
+        mcp_sub="stdio / HTTP+Bearer · Elicitation · Resources",
         skills="Skills & Team Packs",
         skills_sub="optional instructions · .mcptools.json",
         code_mode="Code Mode 2.0",
-        code_mode_sub="QuickJS Isolate (32 MiB) · Auto .d.ts · 40 ops",
+        code_mode_sub="QuickJS Isolate (32 MiB) · Auto .d.ts · 48 ops",
         dry_run="Dry-Run → Confirm → Commit",
-        dry_run_sub="preview diff · SHA-256 token (5m) · 1 Undo",
+        dry_run_sub="preview diff · SHA-256 token / Elicitation · 1 Undo",
+        offline="Offline RVT (rvt-rs)",
+        offline_sub="No Revit · Inspect · IFC/glTF",
+        analytics="SQLite & Excel",
+        analytics_sub="On-Demand · SQL · Diff · XLSX",
         security="Security & Policy",
-        security_sub="HKLM GPO · Path Redaction · Read-Only · 0 telemetry",
+        security_sub="HKLM GPO · Redact Paths · Read-Only · 0 telemetry",
         ipc="Transport & Queue",
         ipc_sub="Win32 Named Pipe (pipe/1) · durable file fallback",
         sandbox="Roslyn Security Sandbox",
@@ -38,32 +42,38 @@ ARCH_TEXT = {
         spatial_sub="Scene Graph · inRoom · near · Grids",
         capture="Annotated Capture",
         capture_sub="Highlight · dim · #1..N · Legend",
+        snapshot="On-Demand Snapshot",
+        snapshot_sub="Read-only JSON in mm · no background sync drift",
         model="Revit Model (RVT)",
         model_sub="Live Document · Studio UI · My Tools",
         e_discover=".d.ts / calls",
         e_pipe="pipe/1 (0.1 ms)",
-        e_return="Feedback loop: mm primitives · PNG + #1..N legend · diff / receipt (0 tokens when returnImage=false)",
+        e_return="Feedback loop: mm primitives · SQLite/Diff/XLSX · PNG + #1..N legend · diff / receipt",
         leg_solid="Primary execution flow",
         leg_dashed="Feedback loop / fallback / optional",
         leg_focal="Core isolation boundary",
-        desc="AI agents connect over MCP 2025-11-25 to the 1.48 MB native Rust MCP server with QuickJS Code Mode 2.0, Dry-Run confirm tokens, and HKLM policies; Win32 Named Pipe dispatches jobs to the Roslyn-sandboxed C# Revit add-in with ExecutionGuard, 3D spatial context in millimeters, and Navisworks-style Annotated Capture.",
+        desc="Revit Bridge v1.1 architecture: AI agents connect over MCP 2025-11-25 (stdio or opt-in HTTP+Bearer with Elicitation) to the native Rust MCP server featuring QuickJS Code Mode 2.0 (48 ops), Dry-Run confirm tokens, built-in offline .rvt reading (rvt-rs), on-demand SQLite/Diff/Excel analytics, and HKLM policies; Win32 Named Pipe dispatches live jobs to the Roslyn-sandboxed C# Revit add-in (2021-2027) with ExecutionGuard, 3D spatial context in mm, Annotated Capture, and read-only Snapshot Export.",
     ),
     "ru": dict(
-        title="Архитектура и схема работы",
-        badge="1.48 МБ · 0 зависимостей · Revit 2021–2027 · MIT",
+        title="Архитектура и схема работы (v1.1)",
+        badge="v1.1 · 0 зависимостей · Revit 2021–2027 · Offline .rvt · MIT",
         z_client="AI-клиент (11 клиентов)",
         z_server="Локальный Rust MCP-сервер (revit-bridge.exe)",
         z_revit="Autodesk Revit (2021–2027 · net48 / net8 / net10)",
         agent="AI-агент",
         agent_sub="Claude · Cursor · Codex · VS Code · CLI",
         mcp="Протокол MCP 2025-11-25",
-        mcp_sub="stdio JSON-RPC · Annotations · Resources",
+        mcp_sub="stdio / HTTP+Bearer · Elicitation · Resources",
         skills="Skills и Team Packs",
         skills_sub="опциональные инструкции · .mcptools.json",
         code_mode="Code Mode 2.0",
-        code_mode_sub="QuickJS Isolate (32 MiB) · Авто-.d.ts · 40 операций",
+        code_mode_sub="QuickJS Isolate (32 MiB) · Авто-.d.ts · 48 операций",
         dry_run="Цикл Dry-Run → Confirm → Commit",
-        dry_run_sub="preview diff · SHA-256 токен (5 мин) · 1 Undo",
+        dry_run_sub="preview diff · SHA-256 / Elicitation · 1 Undo",
+        offline="Offline RVT (rvt-rs)",
+        offline_sub="Без Revit · Inspect · IFC/glTF",
+        analytics="SQLite и Excel",
+        analytics_sub="Снепшоты · SQL · Diff · XLSX",
         security="Безопасность и политики",
         security_sub="HKLM GPO · Redact Paths · Read-Only · 0 телеметрии",
         ipc="Транспорт и очередь",
@@ -76,22 +86,24 @@ ARCH_TEXT = {
         spatial_sub="Scene Graph · inRoom · near · Оси",
         capture="Annotated Capture",
         capture_sub="Highlight · dim · #1..N · Легенда",
+        snapshot="On-Demand Snapshot",
+        snapshot_sub="Read-only JSON в мм · без фонового рассинхрона",
         model="Модель Revit (RVT)",
         model_sub="Живой документ · Studio UI · My Tools",
         e_discover=".d.ts / вызовы",
         e_pipe="pipe/1 (0.1 мс)",
-        e_return="Цикл обратной связи: примитивы в мм · PNG + легенда #1..N · diff / квитанция (0 токенов при returnImage=false)",
+        e_return="Обратная связь: примитивы в мм · SQLite/Diff/XLSX · PNG + легенда #1..N · diff / квитанция",
         leg_solid="Основной путь выполнения",
         leg_dashed="Обратная связь / fallback / опционально",
         leg_focal="Ключевой контур изоляции",
-        desc="AI-агент общается по MCP 2025-11-25 с нативным Rust-сервером (1.48 МБ) с QuickJS Code Mode 2.0, Dry-Run токенами и политиками HKLM; по Win32 Named Pipe задания уходят в защищённый Roslyn-песочницей C#-аддин с ExecutionGuard, пространственным 3D-контекстом в миллиметрах и Annotated Capture.",
+        desc="Архитектура Revit Bridge v1.1: AI-агент подключается по MCP 2025-11-25 (stdio или opt-in HTTP+Bearer с Elicitation) к нативному Rust MCP-серверу с QuickJS Code Mode 2.0 (48 операций), Dry-Run токенами, офлайн-чтением .rvt через rvt-rs, on-demand SQLite/Diff/Excel аналитикой и политиками HKLM; по Win32 Named Pipe живые задания уходят в защищённый Roslyn-песочницей C#-аддин (Revit 2021-2027) с ExecutionGuard, 3D-контекстом в мм, Annotated Capture и Snapshot Export.",
     ),
 }
 
 CYCLES_TEXT = {
     "en": dict(
-        title="Core Working Cycles",
-        subtitle="How agents inspect 3D models, apply guarded edits, and run durable chunk batches",
+        title="Core Working Cycles (v1.1)",
+        subtitle="How agents understand 3D models, apply guarded edits, batch-model in chunks, and run offline SQLite/Excel QC",
         c1_title="1. 3D Understanding Loop (Read · Low Token)",
         c1_s1=("Schema Discovery", "revit_tools (.d.ts) · -70% tokens"),
         c1_s2=("Level 1: Scene Graph", "levels · grids (mm) · rooms · views"),
@@ -101,7 +113,7 @@ CYCLES_TEXT = {
         c2_title="2. Safe Mutation Loop (Write · 1 Undo)",
         c2_s1=("Script Dry-Run", "revit_code_mode(dryRun: true)"),
         c2_s2=("Sandbox + Preview", "Roslyn check · rollback tx"),
-        c2_s3=("Diff + Token", "SHA-256 confirmToken (5m TTL)"),
+        c2_s3=("Diff + Token / Elicit", "SHA-256 confirmToken · Elicitation"),
         c2_s4=("Atomic Commit", "ExecutionGuard · 1 Undo · verified"),
         c2_loop="reject & refine script if warnings or diff fail review",
         c3_title="3. Durable Modeling Loop (Batch Chunks)",
@@ -110,14 +122,20 @@ CYCLES_TEXT = {
         c3_s3=("Preservation Guard", "up to 20,000 ID+UniqueId locked"),
         c3_s4=("Checkpoint & Verify", "verifyCode query · durable resume"),
         c3_loop="next adaptive chunk until completed or cancelled cleanly",
+        c4_title="4. Offline & Analytics Loop (Zero-Revit / On-Demand SQLite)",
+        c4_s1=("Offline .rvt / Snapshot", "rvt-rs (no Revit) or snapshot_export"),
+        c4_s2=("Indexed SQLite", "on-demand .sqlite · zero bg drift"),
+        c4_s3=("revit.sql & Diff", "read-only SQL · v1 vs v2 UniqueId"),
+        c4_s4=("QC Issue Register", "styled .xlsx · OWASP CSV · JSON"),
+        c4_loop="attach Annotated Capture PNGs & re-diff after revisions",
         leg_step="Forward step",
         leg_loop="Iterative cycle / refinement",
         leg_guard="Guarded boundary",
-        desc="Three operational cycles of Revit Bridge v1.0: low-token 3D understanding in millimeters, safe mutation with script-level dry-run and confirm tokens, and durable adaptive chunk modeling.",
+        desc="Four operational cycles of Revit Bridge v1.1: low-token 3D understanding in millimeters, safe mutation with script-level dry-run and confirm tokens, durable adaptive chunk modeling, and offline .rvt / on-demand SQLite, Diff, and Excel QC reporting.",
     ),
     "ru": dict(
-        title="Рабочие циклы агента",
-        subtitle="Как ИИ понимает 3D-модель, безопасно вносит правки и моделирует короткими порциями",
+        title="Рабочие циклы агента (v1.1)",
+        subtitle="Как ИИ понимает 3D-модель, безопасно вносит правки, моделирует порциями и проводит аудит в SQLite / Excel",
         c1_title="1. Цикл понимания 3D (Чтение · минимум токенов)",
         c1_s1=("Поиск операций", "revit_tools (.d.ts) · -70% токенов"),
         c1_s2=("Уровень 1: Scene Graph", "уровни · оси (мм) · комнаты · виды"),
@@ -127,7 +145,7 @@ CYCLES_TEXT = {
         c2_title="2. Цикл безопасной правки (Запись · 1 Undo)",
         c2_s1=("Скрипт Dry-Run", "revit_code_mode(dryRun: true)"),
         c2_s2=("Песочница + Preview", "Roslyn-проверка · откат tx"),
-        c2_s3=("Diff + Токен", "SHA-256 confirmToken (5 мин)"),
+        c2_s3=("Diff + Токен / Elicit", "SHA-256 confirmToken · Elicitation"),
         c2_s4=("Атомарный Commit", "ExecutionGuard · 1 Undo · проверка"),
         c2_loop="отказ и доработка скрипта при предупреждениях или неверном diff",
         c3_title="3. Цикл пакетного моделирования (Chunks)",
@@ -136,10 +154,16 @@ CYCLES_TEXT = {
         c3_s3=("Защита элементов", "до 20 000 ID+UniqueId под охраной"),
         c3_s4=("Checkpoint и Verify", "проверка verifyCode · сохранение прогресса"),
         c3_loop="следующая адаптивная порция до завершения или безопасной отмены",
+        c4_title="4. Цикл офлайн-анализа и аудита (Без Revit / On-Demand SQLite)",
+        c4_s1=("Offline .rvt / Снепшот", "rvt-rs (без Revit) или snapshot_export"),
+        c4_s2=("Индексный SQLite", "on-demand .sqlite · без рассинхрона"),
+        c4_s3=("revit.sql и Model Diff", "read-only SQL · сверка v1 vs v2"),
+        c4_s4=("Реестр замечаний QC", "оформленный .xlsx · CSV · JSON"),
+        c4_loop="приложить PNG из Annotated Capture и переснять diff после исправлений",
         leg_step="Основной шаг",
         leg_loop="Итеративный цикл / доработка",
         leg_guard="Защищённый контур",
-        desc="Три рабочих цикла Revit Bridge v1.0: понимание 3D-модели в миллиметрах, безопасная запись через Dry-Run и confirmToken, и пакетное моделирование адаптивными порциями.",
+        desc="Четыре рабочих цикла Revit Bridge v1.1: понимание 3D-модели в миллиметрах, безопасная запись через Dry-Run и confirmToken, пакетное моделирование адаптивными порциями и офлайн-анализ .rvt / on-demand SQLite, Model Diff и Excel-реестр замечаний.",
     ),
 }
 
@@ -224,7 +248,7 @@ def wrap_html(lang, title, svg_text, min_w):
 def build_architecture():
     for lang, t in ARCH_TEXT.items():
         slug = f"revit-bridge-{lang}"
-        W, H = 1200, 820
+        W, H = 1200, 916
         s = [
             f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc" id="{slug}-root">',
             f'<title id="{slug}-title">Revit Bridge — {escape(t["title"])}</title>',
@@ -234,99 +258,114 @@ def build_architecture():
             txt(32, 54, "Revit Bridge", 28, "start", "#171717", 700),
             txt(32, 78, t["title"], 12.5, "start", "#5b616a", 400),
             # Right-aligned compact spec pill
-            '<rect x="790" y="34" width="378" height="32" rx="16" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>',
-            txt(979, 55, t["badge"], 11.5, "middle", "#171717", 600),
+            '<rect x="744" y="34" width="424" height="32" rx="16" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>',
+            txt(956, 55, t["badge"], 11.2, "middle", "#171717", 600),
         ]
 
-        # 3 Zone containers
+        # 3 Zone containers (y=112..768, height 656)
         zones = [
-            (32, 112, 260, 560, t["z_client"]),
-            (328, 112, 396, 560, t["z_server"]),
-            (760, 112, 408, 560, t["z_revit"]),
+            (32, 112, 260, 656, t["z_client"]),
+            (328, 112, 396, 656, t["z_server"]),
+            (760, 112, 408, 656, t["z_revit"]),
         ]
         for zx, zy, zw, zh, zlabel in zones:
             s.append(f'<rect x="{zx}" y="{zy}" width="{zw}" height="{zh}" rx="8" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>')
             s.append(txt(zx + 20, zy + 28, zlabel, 12, "start", "#5b616a", 600))
 
         # --- Solid primary connectors ---
-        # Agent -> MCP -> Code Mode 2.0
         s += [
-            '<path d="M 162,232 V 274" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(162, 278, "down"),
+            # Zone 1: Agent -> MCP
+            '<path d="M 162,232 V 262" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(162, 266, "down"),
             # MCP -> Code Mode 2.0 (discovery + execution)
-            '<path d="M 272,306 H 302 Q 310,306 310,298 V 202 Q 310,194 318,194 H 346" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            '<path d="M 272,304 H 302 Q 310,304 310,296 V 202 Q 310,194 318,194 H 346" fill="none" stroke="#737373" stroke-width="1.4"/>',
             arrow_head(350, 194, "right"),
             '<rect x="276" y="236" width="68" height="20" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
             txt(310, 250, t["e_discover"], 9.5, "middle", "#5b616a", 600),
-            # Skills -> MCP/Agent (optional dashed)
-            f'<path d="{dash_seg(162, 548, 162, 360)}" fill="none" stroke="#737373" stroke-width="1.2"/>',
-            arrow_head(162, 356, "up"),
-            # Inside Rust MCP Server: Code Mode -> Dry-Run -> Security -> IPC
-            '<path d="M 526,236 V 274" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(526, 278, "down"),
-            '<path d="M 526,356 V 394" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(526, 398, "down"),
-            '<path d="M 526,476 V 544" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(526, 548, "down"),
+            # Skills -> MCP (optional dashed)
+            f'<path d="{dash_seg(162, 646, 162, 348)}" fill="none" stroke="#737373" stroke-width="1.2"/>',
+            arrow_head(162, 344, "up"),
+
+            # Zone 2: Code Mode -> Dry-Run -> (Offline RVT | SQLite & Excel) -> Security -> IPC
+            '<path d="M 526,234 V 262" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(526, 266, "down"),
+            # Dry-Run splits to Offline RVT (left) & SQLite/Excel (right)
+            '<path d="M 526,342 V 360 H 436 V 374" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(436, 378, "down"),
+            '<path d="M 526,342 V 360 H 616 V 374" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(616, 378, "down"),
+            # Both merge into Security & Policy
+            '<path d="M 436,454 V 474 H 526 V 490" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            '<path d="M 616,454 V 474 H 526 V 490" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(526, 494, "down"),
+            # Security & Policy -> Transport & Queue
+            '<path d="M 526,570 V 642" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(526, 646, "down"),
+
             # Rust IPC -> Revit Roslyn Sandbox (Named Pipe pipe/1)
-            '<path d="M 700,590 H 734 Q 742,590 742,582 V 202 Q 742,194 750,194 H 778" fill="none" stroke="#171717" stroke-width="1.6"/>',
+            '<path d="M 700,688 H 734 Q 742,688 742,680 V 202 Q 742,194 750,194 H 778" fill="none" stroke="#171717" stroke-width="1.6"/>',
             arrow_head(782, 194, "right", "#171717"),
-            '<rect x="703" y="362" width="78" height="22" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
-            txt(742, 377, t["e_pipe"], 10, "middle", "#171717", 600),
-            # Inside Revit: Sandbox -> ExecutionGuard -> (Spatial + Capture) -> Model
-            '<path d="M 964,236 V 274" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(964, 278, "down"),
-            # ExecutionGuard splits to Spatial (left) and Capture (right)
-            '<path d="M 964,356 V 376 H 872 V 394" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(872, 398, "down"),
-            '<path d="M 964,356 V 376 H 1056 V 394" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(1056, 398, "down"),
-            # Spatial + Capture -> Model
-            '<path d="M 872,476 V 512 H 964 V 544" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            '<path d="M 1056,476 V 512 H 964 V 544" fill="none" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(964, 548, "down"),
+            '<rect x="703" y="424" width="78" height="22" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
+            txt(742, 439, t["e_pipe"], 10, "middle", "#171717", 600),
+
+            # Zone 3: Sandbox -> ExecutionGuard -> (Spatial | Capture) -> On-Demand Snapshot -> Model
+            '<path d="M 964,234 V 262" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(964, 266, "down"),
+            '<path d="M 964,342 V 360 H 872 V 374" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(872, 378, "down"),
+            '<path d="M 964,342 V 360 H 1056 V 374" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(1056, 378, "down"),
+            '<path d="M 872,454 V 474 H 964 V 490" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            '<path d="M 1056,454 V 474 H 964 V 490" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(964, 494, "down"),
+            '<path d="M 964,570 V 642" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(964, 646, "down"),
+
             # Bottom feedback return loop (dashed): Model -> Transport -> back into MCP Protocol
-            f'<path d="{dash_poly([(964, 632), (964, 712), (310, 712), (310, 332), (276, 332)])}" fill="none" stroke="#5b616a" stroke-width="1.4"/>',
-            arrow_head(272, 332, "left", "#5b616a"),
-            f'<path d="{dash_seg(526, 712, 526, 636)}" fill="none" stroke="#5b616a" stroke-width="1.3"/>',
-            arrow_head(526, 632, "up", "#5b616a"),
-            '<rect x="336" y="698" width="600" height="26" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
-            txt(636, 715, t["e_return"], 10.5, "middle", "#5b616a", 400),
+            f'<path d="{dash_poly([(964, 728), (964, 808), (310, 808), (310, 326), (276, 326)])}" fill="none" stroke="#5b616a" stroke-width="1.4"/>',
+            arrow_head(272, 326, "left", "#5b616a"),
+            f'<path d="{dash_seg(526, 808, 526, 732)}" fill="none" stroke="#5b616a" stroke-width="1.3"/>',
+            arrow_head(526, 728, "up", "#5b616a"),
+            '<rect x="332" y="794" width="608" height="26" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
+            txt(636, 811, t["e_return"], 10.5, "middle", "#5b616a", 400),
         ]
 
         # --- Nodes ---
         # Zone 1: AI Client
         s += [
             box(52, 152, 220, 80, t["agent"], t["agent_sub"], title_size=16),
-            box(52, 278, 220, 78, t["mcp"], t["mcp_sub"], title_size=14),
-            box(52, 548, 220, 74, t["skills"], t["skills_sub"], optional=True, title_size=14),
+            box(52, 266, 220, 78, t["mcp"], t["mcp_sub"], title_size=14, sub_size=9.5),
+            box(52, 646, 220, 82, t["skills"], t["skills_sub"], optional=True, title_size=14, sub_size=9.8),
         ]
         # Zone 2: Rust MCP Server
         s += [
-            box(352, 152, 348, 84, t["code_mode"], t["code_mode_sub"], focal=True, title_size=17),
-            box(352, 278, 348, 78, t["dry_run"], t["dry_run_sub"], title_size=14),
-            box(352, 398, 348, 78, t["security"], t["security_sub"], title_size=14),
-            box(352, 548, 348, 84, t["ipc"], t["ipc_sub"], title_size=14),
+            box(352, 152, 348, 82, t["code_mode"], t["code_mode_sub"], focal=True, title_size=17),
+            box(352, 266, 348, 76, t["dry_run"], t["dry_run_sub"], title_size=14, sub_size=10.5),
+            box(352, 378, 168, 76, t["offline"], t["offline_sub"], title_size=13, sub_size=10),
+            box(532, 378, 168, 76, t["analytics"], t["analytics_sub"], title_size=13, sub_size=10),
+            box(352, 494, 348, 76, t["security"], t["security_sub"], title_size=14, sub_size=10.5),
+            box(352, 646, 348, 82, t["ipc"], t["ipc_sub"], title_size=14),
         ]
         # Zone 3: Autodesk Revit
         s += [
-            box(784, 152, 360, 84, t["sandbox"], t["sandbox_sub"], focal=True, title_size=16),
-            box(784, 278, 360, 78, t["guard"], t["guard_sub"], title_size=15),
-            box(784, 398, 174, 78, t["spatial"], t["spatial_sub"], title_size=13.5, sub_size=10),
-            box(970, 398, 174, 78, t["capture"], t["capture_sub"], title_size=13.5, sub_size=10),
-            box(784, 548, 360, 84, t["model"], t["model_sub"], title_size=15),
+            box(784, 152, 360, 82, t["sandbox"], t["sandbox_sub"], focal=True, title_size=16),
+            box(784, 266, 360, 76, t["guard"], t["guard_sub"], title_size=15, sub_size=10.5),
+            box(784, 378, 174, 76, t["spatial"], t["spatial_sub"], title_size=13.5, sub_size=10),
+            box(970, 378, 174, 76, t["capture"], t["capture_sub"], title_size=13.5, sub_size=10),
+            box(784, 494, 360, 76, t["snapshot"], t["snapshot_sub"], title_size=14, sub_size=10.5),
+            box(784, 646, 360, 82, t["model"], t["model_sub"], title_size=15),
         ]
 
         # Footer legend
         s += [
-            '<line x1="32" y1="756" x2="1168" y2="756" stroke="#e5e7eb" stroke-width="1"/>',
-            '<path d="M 32,786 H 68" stroke="#171717" stroke-width="1.6"/>',
-            arrow_head(72, 786, "right", "#171717"),
-            txt(84, 790, t["leg_solid"], 11.5, "start", "#5b616a", 400),
-            f'<path d="{dash_seg(330, 786, 368, 786)}" fill="none" stroke="#5b616a" stroke-width="1.4"/>',
-            txt(380, 790, t["leg_dashed"], 11.5, "start", "#5b616a", 400),
-            '<rect x="740" y="776" width="28" height="18" rx="4" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
-            txt(780, 790, t["leg_focal"], 11.5, "start", "#5b616a", 400),
+            '<line x1="32" y1="852" x2="1168" y2="852" stroke="#e5e7eb" stroke-width="1"/>',
+            '<path d="M 32,882 H 68" stroke="#171717" stroke-width="1.6"/>',
+            arrow_head(72, 882, "right", "#171717"),
+            txt(84, 886, t["leg_solid"], 11.5, "start", "#5b616a", 400),
+            f'<path d="{dash_seg(330, 882, 368, 882)}" fill="none" stroke="#5b616a" stroke-width="1.4"/>',
+            txt(380, 886, t["leg_dashed"], 11.5, "start", "#5b616a", 400),
+            '<rect x="740" y="872" width="28" height="18" rx="4" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
+            txt(780, 886, t["leg_focal"], 11.5, "start", "#5b616a", 400),
             "</svg>",
         ]
 
@@ -339,7 +378,7 @@ def build_architecture():
 def build_cycles():
     for lang, t in CYCLES_TEXT.items():
         slug = f"revit-bridge-cycles-{lang}"
-        W, H = 1200, 620
+        W, H = 1200, 780
         s = [
             f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc" id="{slug}-root">',
             f'<title id="{slug}-title">Revit Bridge — {escape(t["title"])}</title>',
@@ -353,6 +392,7 @@ def build_cycles():
             (96, t["c1_title"], [t["c1_s1"], t["c1_s2"], t["c1_s3"], t["c1_s4"]], t["c1_loop"], 3),
             (256, t["c2_title"], [t["c2_s1"], t["c2_s2"], t["c2_s3"], t["c2_s4"]], t["c2_loop"], 1),
             (416, t["c3_title"], [t["c3_s1"], t["c3_s2"], t["c3_s3"], t["c3_s4"]], t["c3_loop"], 2),
+            (576, t["c4_title"], [t["c4_s1"], t["c4_s2"], t["c4_s3"], t["c4_s4"]], t["c4_loop"], 1),
         ]
 
         for ly, ltitle, steps, loop_label, focal_idx in lanes:
@@ -375,19 +415,19 @@ def build_cycles():
             ry = ly + 124
             s.append(f'<path d="{dash_poly([(1026, by + bh), (1026, ry), (174, ry), (174, by + bh + 4)])}" fill="none" stroke="#5b616a" stroke-width="1.2"/>')
             s.append(arrow_head(174, by + bh, "up", "#5b616a"))
-            s.append(f'<rect x="360" y="{ry - 11}" width="480" height="20" rx="4" fill="#fafafa"/>')
+            s.append(f'<rect x="350" y="{ry - 11}" width="500" height="20" rx="4" fill="#fafafa"/>')
             s.append(txt(600, ry + 3, loop_label, 10.5, "middle", "#5b616a", 400))
 
         # Footer legend
         s += [
-            '<line x1="32" y1="576" x2="1168" y2="576" stroke="#e5e7eb" stroke-width="1"/>',
-            '<path d="M 32,600 H 68" stroke="#737373" stroke-width="1.4"/>',
-            arrow_head(72, 600, "right"),
-            txt(84, 604, t["leg_step"], 11.5, "start", "#5b616a", 400),
-            f'<path d="{dash_seg(280, 600, 318, 600)}" fill="none" stroke="#5b616a" stroke-width="1.2"/>',
-            txt(330, 604, t["leg_loop"], 11.5, "start", "#5b616a", 400),
-            '<rect x="640" y="590" width="28" height="18" rx="4" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
-            txt(680, 604, t["leg_guard"], 11.5, "start", "#5b616a", 400),
+            '<line x1="32" y1="736" x2="1168" y2="736" stroke="#e5e7eb" stroke-width="1"/>',
+            '<path d="M 32,760 H 68" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(72, 760, "right"),
+            txt(84, 764, t["leg_step"], 11.5, "start", "#5b616a", 400),
+            f'<path d="{dash_seg(280, 760, 318, 760)}" fill="none" stroke="#5b616a" stroke-width="1.2"/>',
+            txt(330, 764, t["leg_loop"], 11.5, "start", "#5b616a", 400),
+            '<rect x="640" y="750" width="28" height="18" rx="4" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
+            txt(680, 764, t["leg_guard"], 11.5, "start", "#5b616a", 400),
             "</svg>",
         ]
 

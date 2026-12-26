@@ -1,4 +1,6 @@
+use crate::analytics;
 use crate::config::BridgeConfig;
+use crate::offline_rvt;
 use crate::pipe::{pipe_wait_result, pipe_wake};
 use crate::security::{
     atomic_write_json, get_read_only_state, set_read_only_state, ConfirmTokenStore, Policy,
@@ -439,6 +441,7 @@ impl RevitManager {
             let mut data = read_json_retry(&file, false)?;
             if folder == "results" {
                 attach_capture_image_if_requested(&dir, &job_id, &mut data);
+                ingest_snapshot_if_completed(&self.config.state_root, &dir, &job_id, &mut data);
                 return Ok(data);
             }
             if folder == "cancelled"
@@ -542,6 +545,7 @@ impl RevitManager {
                         if let Some(mut pushed) = pipe_wait_result(pipe_name, session_id, job_id, rem) {
                             if let Ok(dir) = self.session_dir(session_id) {
                                 attach_capture_image_if_requested(&dir, job_id, &mut pushed);
+                                ingest_snapshot_if_completed(&self.config.state_root, &dir, job_id, &mut pushed);
                             }
                             return Ok(pushed);
                         }
@@ -1347,6 +1351,52 @@ impl RevitManager {
             "path": src.to_string_lossy(),
         }))
     }
+
+    pub fn snapshot_export(&self, args: &Value, request_id: Option<&str>) -> Result<Value, String> {
+        let offline_path = args
+            .get("offlinePath")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty());
+        let session_id = args
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty());
+
+        if offline_path.is_some() && session_id.is_none() {
+            return analytics::build_offline_snapshot(
+                &self.config.workspace_root,
+                &self.config.state_root,
+                args,
+                self.policy.redact_paths,
+            );
+        }
+
+        let sid = session_id.ok_or_else(|| {
+            "Provide either (sessionId + documentId) for live snapshot or offlinePath for offline snapshot".to_string()
+        })?;
+        let _doc_id = req_str(args, "documentId")?;
+        let snap_name = args.get("snapshotName").and_then(Value::as_str);
+        let snap_id = analytics::make_snapshot_id(snap_name);
+        let snaps_dir = analytics::snapshots_dir(&self.config.state_root);
+        fs::create_dir_all(&snaps_dir)
+            .map_err(|e| format!("Failed to create snapshots dir: {e}"))?;
+        let raw_path = analytics::snapshot_raw_path(&self.config.state_root, &snap_id)?;
+
+        let obj = args.as_object().cloned().unwrap_or_default();
+        let mut payload = strip_meta_keys(&obj);
+        if let Some(m) = payload.as_object_mut() {
+            m.insert("snapshotId".into(), json!(snap_id));
+            m.insert("rawPath".into(), json!(strip_win_verbatim(&raw_path)));
+            m.entry("includeParameters").or_insert_with(|| json!(true));
+        }
+
+        let mut queued = self.submit(sid, "snapshot_export", payload, request_id)?;
+        if let Some(m) = queued.as_object_mut() {
+            m.insert("snapshotId".into(), json!(snap_id));
+            m.insert("rawPath".into(), json!(strip_win_verbatim(&raw_path)));
+        }
+        Ok(queued)
+    }
 }
 
 impl OperationDispatcher for RevitManager {
@@ -1418,8 +1468,19 @@ impl OperationDispatcher for RevitManager {
                 self.submit(sid, "check_preservation", strip_meta_keys(&obj), req_id)
             }
             "revit_inspect_model" => {
-                let sid = req_str(&args, "sessionId")?;
-                self.submit(sid, "inspect_model", strip_meta_keys(&obj), req_id)
+                if let Some(sid) = obj
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                {
+                    self.submit(sid, "inspect_model", strip_meta_keys(&obj), req_id)
+                } else {
+                    offline_rvt::offline_inspect(
+                        &self.config.workspace_root,
+                        &args,
+                        self.policy.redact_paths,
+                    )
+                }
             }
             "revit_new_model" => {
                 let sid = req_str(&args, "sessionId")?;
@@ -1546,6 +1607,30 @@ impl OperationDispatcher for RevitManager {
             "revit_delete_tool" => self.delete_tool(req_str(&args, "name")?),
             "revit_export_pack" => self.export_pack(&args),
             "revit_import_pack" => self.import_pack(&args),
+            "revit_offline_inspect" => offline_rvt::offline_inspect(
+                &self.config.workspace_root,
+                &args,
+                self.policy.redact_paths,
+            ),
+            "revit_offline_elements" => offline_rvt::offline_elements(
+                &self.config.workspace_root,
+                &args,
+                self.policy.redact_paths,
+            ),
+            "revit_offline_export" => offline_rvt::offline_export(
+                &self.config.workspace_root,
+                &args,
+                self.policy.redact_paths,
+            ),
+            "revit_snapshot_export" => self.snapshot_export(&args, req_id),
+            "revit_list_snapshots" => analytics::list_snapshots(&self.config.state_root),
+            "revit_sql" => analytics::query_sql(&self.config.state_root, &args),
+            "revit_snapshot_diff" => analytics::snapshot_diff(&self.config.state_root, &args),
+            "revit_export_issues" => analytics::export_issues(
+                &self.config.workspace_root,
+                &args,
+                self.policy.redact_paths,
+            ),
             other => Err(format!("Unknown operation: {other}. Use revit_tools.")),
         }
     }
@@ -1574,6 +1659,51 @@ fn attach_capture_image_if_requested(session_dir: &Path, job_id: &str, result: &
                 if let Some(obj) = result.as_object_mut() {
                     obj.insert("imageBase64".into(), json!(encoded));
                     obj.insert("mimeType".into(), json!("image/png"));
+                }
+            }
+        }
+    }
+}
+
+fn ingest_snapshot_if_completed(state_root: &Path, session_dir: &Path, job_id: &str, result: &mut Value) {
+    if result.get("status").and_then(Value::as_str) != Some("completed") {
+        return;
+    }
+    if result.get("snapshot").is_some() {
+        return;
+    }
+    let submitted_path = session_dir.join("submitted").join(format!("{job_id}.json"));
+    let submitted = match read_json_retry(&submitted_path, false) {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    if submitted.get("operation").and_then(Value::as_str) != Some("snapshot_export") {
+        return;
+    }
+    let snap_id = submitted
+        .pointer("/args/snapshotId")
+        .and_then(Value::as_str)
+        .or_else(|| result.pointer("/result/snapshotId").and_then(Value::as_str));
+    let Some(snap_id) = snap_id else {
+        return;
+    };
+    let raw_exists = analytics::snapshot_raw_path(state_root, snap_id)
+        .map(|p| p.is_file())
+        .unwrap_or(false);
+    let sqlite_exists = analytics::snapshot_sqlite_path(state_root, snap_id)
+        .map(|p| p.is_file())
+        .unwrap_or(false);
+
+    if raw_exists && !sqlite_exists {
+        match analytics::ingest_raw_snapshot(state_root, snap_id) {
+            Ok(summary) => {
+                if let Some(obj) = result.as_object_mut() {
+                    obj.insert("snapshot".into(), summary);
+                }
+            }
+            Err(err) => {
+                if let Some(obj) = result.as_object_mut() {
+                    obj.insert("snapshotIngestError".into(), json!(err));
                 }
             }
         }

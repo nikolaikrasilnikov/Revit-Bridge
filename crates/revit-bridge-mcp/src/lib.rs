@@ -1,8 +1,12 @@
+pub mod analytics;
 pub mod catalog;
 pub mod clients;
 pub mod code_mode;
 pub mod config;
+pub mod http_transport;
 pub mod mcp;
+pub mod offline_rvt;
 pub mod pipe;
 pub mod revit_ops;
 pub mod security;
+pub mod update;

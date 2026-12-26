@@ -2,6 +2,28 @@
 
 All notable changes to **Revit Bridge (`revit-bridge-rs`)** are documented in this file.
 
+## [1.1.0] — 2026-12-26
+
+### Added
+- **Built-in Offline `.rvt`/`.rfa` Reader & Exporter (`rvt` / `rvt-rs`, Apache-2.0, `#![forbid(unsafe_code)]`):** inspect Revit files directly inside `revit-bridge.exe` **without launching Autodesk Revit**:
+  - `revit_offline_inspect` (`revit.offlineInspect`): metadata (`BasicFileInfo`), Revit version/build, document GUID, worksharing status, streams/classes summary, phases, and streaming SHA-256 (verified on 93.2 MB `Snowdon Towers Sample Architectural.rvt` in `~1.45 s`).
+  - `revit_offline_elements` (`revit.offlineElements`): paginated element extraction with optional `ifcType` filtering and honest diagnostics.
+  - `revit_offline_export` (`revit.offlineExport`): offline export to **IFC4**, **glTF/GLB**, **SVG**, or **CSV**.
+  - Automatic offline fallback in `revit_inspect_model` when `sessionId` is omitted.
+  - Optional Cargo feature `offline-rvt` (enabled by default; `--no-default-features` builds the ultra-compact binary without `rvt`).
+- **On-Demand SQLite Model Snapshots, Read-Only SQL, Model Diff & Excel QC Issue Register (`rusqlite` bundled + `rust_xlsxwriter`):**
+  - Strictly **on-demand** snapshots (no always-on background SQLite sync — zero Worksharing cache drift).
+  - C# add-in `SnapshotExporter.cs` (`snapshot_export`, pure read-only, no `Transaction`, normalized mm / m² / m³, `PolicyGuard.RedactPath`, `BridgeVersion = "1.1.0"`).
+  - `revit_snapshot_export` (live Revit or offline `.rvt` → indexed `.sqlite`), `revit_list_snapshots`, strictly read-only `revit_sql` (`SQLITE_OPEN_READ_ONLY` + `PRAGMA query_only = ON` + single-statement `SELECT/WITH/EXPLAIN` guard), `revit_snapshot_diff` (element-by-element `UniqueId` comparison across snapshots), and `revit_export_issues` (styled `.xlsx` with dark header, autofilter, frozen panes, color-coded severities; plus OWASP formula-safe `.csv` and `.json`).
+- **Opt-In Streamable HTTP Transport + Bearer Auth:** `revit-bridge serve --http <addr> [--token <secret>]` with constant-time Bearer validation, localhost `Origin` anti-DNS-rebinding guard, and `/health` endpoint (pure local `stdio` with zero listening ports remains the default).
+- **MCP Elicitation (`2025-11-25`) Progressive Enhancement:** auto-detects `clientCapabilities.elicitation` on `initialize` and emits structured `elicitationSchema` alongside `confirmToken` in `dryRun` and write-confirmation responses.
+- **Manual Opt-In Update Check:** `revit-bridge check-update [--json]` and `revit-bridge doctor --check-update` (never runs automatically during `serve`, preserving 0 background telemetry).
+- **Third-Party Attribution (`THIRD_PARTY.md`):** explicit Apache-2.0 / MIT attributions bundled inside MSI installers.
+
+### Changed
+- Expanded Code Mode 2.0 auto-generated `.d.ts` facade from **40** to **48 operations**.
+- Expanded Rust integration test suite from **11/11** to **18/18 PASS** (including C# `SnapshotExporter.cs` → Rust `ingest_raw_snapshot` contract verification, offline `rvt-rs`, SQLite read-only SQL guard, Diff, Excel `.xlsx`, HTTP Bearer/Origin, Elicitation, and manual `check-update`).
+
 ## [1.0.0] — 2026-12-26
 
 ### Highlights
