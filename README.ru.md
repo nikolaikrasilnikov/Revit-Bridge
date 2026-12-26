@@ -139,6 +139,8 @@ revit-bridge serve --http 127.0.0.1:8787 --token my-secret-token
 
 ## Пример Code Mode 2.0 (Офлайн `.rvt` + SQLite + Excel-реестр)
 
+![Как работает Code Mode 2.0](docs/architecture/revit-bridge-code-mode-ru.svg)
+
 ```javascript
 // 1. Инспекция 93 МБ .rvt файла вообще без запуска Revit
 const info = await revit.offlineInspect({ path: "Models/Snowdon.rvt" });

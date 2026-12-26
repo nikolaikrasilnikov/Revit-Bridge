@@ -139,6 +139,8 @@ Supported clients (`--toolset code` default, or `--toolset full`):
 
 ## Code Mode 2.0 Example (Live + Offline + Excel QC)
 
+![Revit Bridge Code Mode 2.0](docs/architecture/revit-bridge-code-mode-en.svg)
+
 ```javascript
 // 1. Inspect a 93 MB .rvt file offline without launching Revit
 const info = await revit.offlineInspect({ path: "Models/Snowdon.rvt" });

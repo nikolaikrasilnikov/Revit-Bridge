@@ -441,6 +441,258 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     build_architecture()
     build_cycles()
+    build_code_mode()
+
+
+CODE_MODE_TEXT = {
+    "en": dict(
+        title="Code Mode 2.0 — How It Works",
+        subtitle="Orchestrating 48 Revit & offline operations in 1 LLM call inside an isolated QuickJS runtime",
+        badge="2 MCP tools · 48 ops · QuickJS 32 MiB · -70% tokens",
+        cmp_old_title="Traditional MCP (50–80 flat tools)",
+        cmp_old_steps=["50+ JSON schemas", "Call #1", "2,000 raw els → LLM", "Calls #2..15"],
+        cmp_old_note="10–20 LLM round-trips · burns context tokens on raw arrays & retries",
+        cmp_new_title="Revit Bridge Code Mode 2.0 (2 tools)",
+        cmp_new_steps=["revit_tools (.d.ts)", "1 JS script", "Filter in QuickJS", "Compact summary"],
+        cmp_new_note="1 LLM call · -70% schema tokens · raw data stays local outside LLM context",
+        z1="1. Discovery & Script (AI Agent)",
+        z2="2. QuickJS Isolate (revit-bridge.exe)",
+        z3="3. Execution (Offline or Live Revit)",
+        n_discover="revit_tools (.d.ts)",
+        n_discover_sub="auto-generated TypeScript · only needed ops",
+        n_script="Concise JS Script",
+        n_script_sub="async (revit, args) { ... }",
+        code_lines=[
+            "const s = await revit.sessions({});",
+            "const sum = await revit.modelSummary({ ... });",
+            "const bad = sum.rooms.filter(r => r.areaM2 <= 0);",
+            "return { rooms: sum.roomsTotal, bad: bad.length };",
+        ],
+        e_call="revit_code_mode",
+        n_vm="QuickJS Sandbox (rquickjs)",
+        n_vm_sub="0 OS/FS/Net globals · 32 MiB RAM · 1 MiB stack · timeout interrupt",
+        n_facade="Typed Facade: revit.* (48 ops)",
+        n_facade_sub="loops, filtering & aggregation run locally in JS (0.77 ms / 2k els)",
+        n_dry="Dry-Run Gate (dryRun: true)",
+        n_dry_sub="writes → preview · SHA-256 token",
+        n_pol="Policy & Limits",
+        n_pol_sub="≤30 calls · HKLM GPO · Redact",
+        e_offline="local (0 ms)",
+        e_pipe="pipe/1 (0.1 ms)",
+        n_off="Offline Rust Engine (no Revit)",
+        n_off_sub="rvt-rs (.rvt) · SQLite · revit.sql · Diff · .xlsx",
+        n_live="Revit Add-in (2021–2027)",
+        n_live_sub="Roslyn Sandbox · ExecutionGuard (1 Undo)",
+        n_live_sub2="Spatial 3D (mm) · Annotated Capture v2 · Snapshot",
+        e_return="Only the final JS return value enters LLM context: compact JSON summary · diff + confirmToken · PNG/XLSX paths",
+        leg_solid="Execution flow",
+        leg_dashed="Compact return / dry-run feedback",
+        leg_focal="Hard isolation boundary",
+        desc="How Revit Bridge Code Mode 2.0 works: comparison with traditional 50-80 flat MCP tools, compact .d.ts discovery, execution inside a 32 MiB QuickJS isolate with Dry-Run confirm tokens and GPO policies, routing to either offline Rust rvt-rs/SQLite/Excel or live Revit via Named Pipe pipe/1, returning only a compact summary to the LLM.",
+    ),
+    "ru": dict(
+        title="Code Mode 2.0 — как это работает",
+        subtitle="Оркестрация 48 операций Revit и офлайн-анализа за 1 вызов ИИ внутри изолированного QuickJS",
+        badge="2 MCP-тула · 48 операций · QuickJS 32 MiB · -70% токенов",
+        cmp_old_title="Обычный MCP (50–80 плоских тулов)",
+        cmp_old_steps=["50+ JSON-схем", "Вызов #1", "2 000 эл. → в LLM", "Вызовы #2..15"],
+        cmp_old_note="10–20 раунд-трипов LLM · сжигает тысячи токенов контекста на сырых массивах",
+        cmp_new_title="Revit Bridge Code Mode 2.0 (2 тула)",
+        cmp_new_steps=["revit_tools (.d.ts)", "1 JS-скрипт", "Фильтр в QuickJS", "Сжатый итог"],
+        cmp_new_note="1 вызов LLM · -70% токенов на схемах · сырые данные не попадают в контекст ИИ",
+        z1="1. Поиск и скрипт (AI-агент)",
+        z2="2. Изолят QuickJS (revit-bridge.exe)",
+        z3="3. Исполнение (Офлайн или Revit)",
+        n_discover="revit_tools (.d.ts)",
+        n_discover_sub="авто-.d.ts · только нужные сигнатуры",
+        n_script="Короткий JS-скрипт",
+        n_script_sub="async (revit, args) { ... }",
+        code_lines=[
+            "const s = await revit.sessions({});",
+            "const sum = await revit.modelSummary({ ... });",
+            "const bad = sum.rooms.filter(r => r.areaM2 <= 0);",
+            "return { rooms: sum.roomsTotal, bad: bad.length };",
+        ],
+        e_call="revit_code_mode",
+        n_vm="Песочница QuickJS (rquickjs)",
+        n_vm_sub="0 OS/FS/Net · лимит 32 MiB RAM · стек 1 MiB · таймер",
+        n_facade="Типизированный фасад revit.* (48 операций)",
+        n_facade_sub="циклы, фильтры и агрегация локально в JS (0.77 мс / 2000 эл.)",
+        n_dry="Dry-Run (dryRun: true)",
+        n_dry_sub="запись → preview · SHA-256 токен",
+        n_pol="Политики и лимиты",
+        n_pol_sub="≤30 вызовов · HKLM GPO · Redact",
+        e_offline="локально",
+        e_pipe="pipe/1 (0.1 мс)",
+        n_off="Офлайн-движок Rust (без Revit)",
+        n_off_sub="rvt-rs (.rvt) · SQLite · revit.sql · Diff · .xlsx",
+        n_live="Аддин Revit (2021–2027)",
+        n_live_sub="Roslyn Sandbox · ExecutionGuard (1 Undo)",
+        n_live_sub2="Spatial 3D (мм) · Annotated Capture v2 · Snapshot",
+        e_return="В контекст LLM возвращается только return JS: сжатый JSON · diff + confirmToken · пути PNG/XLSX",
+        leg_solid="Основной поток выполнения",
+        leg_dashed="Возврат сжатого итога / dry-run",
+        leg_focal="Жёсткий контур изоляции",
+        desc="Как работает Code Mode 2.0 в Revit Bridge: сравнение с обычными 50-80 тулами MCP, поиск операций через авто-.d.ts, выполнение короткого JS внутри песочницы QuickJS (32 MiB) с Dry-Run confirmToken и политиками GPO, маршрутизация в офлайн Rust (rvt-rs/SQLite/Excel) или живой Revit по pipe/1, и возврат в LLM только сжатой сводки.",
+    ),
+}
+
+
+def mono_txt(x, y, value, size=10.5, fill="#171717", weight=400):
+    return (
+        f'<text x="{x:g}" y="{y:g}" text-anchor="start" '
+        f'font-family="Consolas, Menlo, Monaco, monospace" '
+        f'font-size="{size}" font-weight="{weight}" fill="{fill}">{escape(value)}</text>'
+    )
+
+
+def build_code_mode():
+    for lang, t in CODE_MODE_TEXT.items():
+        slug = f"revit-bridge-code-mode-{lang}"
+        W, H = 1200, 824
+        s = [
+            f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc" id="{slug}-root">',
+            f'<title id="{slug}-title">Revit Bridge — {escape(t["title"])}</title>',
+            f'<desc id="{slug}-desc">{escape(t["desc"])}</desc>',
+            f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
+            # Header
+            txt(32, 50, t["title"], 26, "start", "#171717", 700),
+            txt(32, 74, t["subtitle"], 12.5, "start", "#5b616a", 400),
+            '<rect x="758" y="30" width="410" height="32" rx="16" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>',
+            txt(963, 51, t["badge"], 11.2, "middle", "#171717", 600),
+        ]
+
+        # --- Top Comparison Strip (y=98..224) ---
+        # Left: Traditional MCP (dashed border, muted)
+        s.append('<rect x="32" y="98" width="552" height="122" rx="8" fill="#fafafa" stroke="none"/>')
+        d_old = " ".join([
+            dash_seg(32, 98, 584, 98),
+            dash_seg(584, 98, 584, 220),
+            dash_seg(584, 220, 32, 220),
+            dash_seg(32, 220, 32, 98),
+        ])
+        s.append(f'<path d="{d_old}" fill="none" stroke="#9ca3af" stroke-width="1.2"/>')
+        s.append(txt(50, 122, t["cmp_old_title"], 12.5, "start", "#5b616a", 600))
+        ox = [50, 182, 314, 446]
+        for i, label in enumerate(t["cmp_old_steps"]):
+            s.append(f'<rect x="{ox[i]}" y="136" width="118" height="40" rx="5" fill="#ffffff" stroke="#9ca3af" stroke-width="1"/>')
+            s.append(txt(ox[i] + 59, 160, label, 10.2, "middle", "#5b616a", 600))
+            if i < 3:
+                s.append(f'<path d="M {ox[i]+118},156 H {ox[i+1]-2}" stroke="#9ca3af" stroke-width="1.2"/>')
+                s.append(arrow_head(ox[i+1], 156, "right", "#9ca3af"))
+        s.append(txt(50, 202, t["cmp_old_note"], 10.5, "start", "#737373", 400))
+
+        # Right: Code Mode 2.0 (crisp focal border)
+        s.append('<rect x="616" y="98" width="552" height="122" rx="8" fill="#f4f4f5" stroke="#171717" stroke-width="1.6"/>')
+        s.append(txt(634, 122, t["cmp_new_title"], 12.5, "start", "#171717", 700))
+        nx = [634, 766, 898, 1030]
+        for i, label in enumerate(t["cmp_new_steps"]):
+            fill_c = "#ffffff" if i != 2 else "#171717"
+            txt_c = "#171717" if i != 2 else "#ffffff"
+            s.append(f'<rect x="{nx[i]}" y="136" width="118" height="40" rx="5" fill="{fill_c}" stroke="#171717" stroke-width="1.2"/>')
+            s.append(txt(nx[i] + 59, 160, label, 10.0, "middle", txt_c, 600))
+            if i < 3:
+                s.append(f'<path d="M {nx[i]+118},156 H {nx[i+1]-2}" stroke="#171717" stroke-width="1.4"/>')
+                s.append(arrow_head(nx[i+1], 156, "right", "#171717"))
+        s.append(txt(634, 202, t["cmp_new_note"], 10.5, "start", "#171717", 600))
+
+        # --- 3 Main Pipeline Zone Containers (y=244..694, height 450) ---
+        zones = [
+            (32, 244, 300, 444, t["z1"]),
+            (372, 244, 412, 444, t["z2"]),
+            (824, 244, 344, 444, t["z3"]),
+        ]
+        for zx, zy, zw, zh, zlabel in zones:
+            s.append(f'<rect x="{zx}" y="{zy}" width="{zw}" height="{zh}" rx="8" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>')
+            s.append(txt(zx + 18, zy + 28, zlabel, 12, "start", "#5b616a", 600))
+
+        # --- Connectors ---
+        s += [
+            # Zone 1: Discover -> Script
+            '<path d="M 182,362 V 396" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(182, 400, "down"),
+            # Zone 1 Script -> Zone 2 QuickJS Sandbox
+            '<path d="M 312,462 H 342 Q 350,462 350,454 V 334 Q 350,326 358,326 H 388" fill="none" stroke="#171717" stroke-width="1.6"/>',
+            arrow_head(392, 326, "right", "#171717"),
+            '<rect x="306" y="382" width="90" height="22" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
+            txt(351, 397, t["e_call"], 9.5, "middle", "#171717", 600),
+
+            # Zone 2: VM -> Facade -> (Dry-Run | Policy)
+            '<path d="M 578,366 V 396" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(578, 400, "down"),
+            '<path d="M 578,478 V 500 H 486 V 520" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(486, 524, "down"),
+            '<path d="M 578,478 V 500 H 670 V 520" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(670, 524, "down"),
+
+            # Zone 2 -> Zone 3 (Upper branch: Offline Rust)
+            '<path d="M 762,438 H 796 Q 804,438 804,430 V 350 Q 804,342 812,342 H 840" fill="none" stroke="#737373" stroke-width="1.4"/>',
+            arrow_head(844, 342, "right"),
+            '<rect x="770" y="378" width="68" height="20" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
+            txt(804, 392, t["e_offline"], 9.5, "middle", "#5b616a", 600),
+
+            # Zone 2 -> Zone 3 (Lower branch: Live Revit via pipe/1)
+            '<path d="M 762,566 H 840" fill="none" stroke="#171717" stroke-width="1.6"/>',
+            arrow_head(844, 566, "right", "#171717"),
+            '<rect x="765" y="538" width="76" height="20" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
+            txt(803, 552, t["e_pipe"], 9.5, "middle", "#171717", 600),
+
+            # Bottom dashed return loop: Zone 3 -> Zone 2 -> Zone 1
+            f'<path d="{dash_poly([(996, 626), (996, 728), (182, 728), (182, 606)])}" fill="none" stroke="#5b616a" stroke-width="1.4"/>',
+            arrow_head(182, 602, "up", "#5b616a"),
+            f'<path d="{dash_seg(578, 728, 578, 610)}" fill="none" stroke="#5b616a" stroke-width="1.2"/>',
+            arrow_head(578, 606, "up", "#5b616a"),
+            '<rect x="242" y="714" width="700" height="26" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>',
+            txt(592, 731, t["e_return"], 10.2, "middle", "#5b616a", 400),
+        ]
+
+        # --- Zone 1 Nodes ---
+        s.append(box(52, 286, 260, 76, t["n_discover"], t["n_discover_sub"], title_size=14, sub_size=10))
+        # Script node with inline mini JS snippet
+        s += [
+            '<rect x="52" y="400" width="260" height="200" rx="6" fill="#ffffff" stroke="#737373" stroke-width="1"/>',
+            txt(182, 428, t["n_script"], 14.5, "middle", "#171717", 600),
+            txt(182, 446, t["n_script_sub"], 10.5, "middle", "#5b616a", 400),
+            '<rect x="64" y="460" width="236" height="126" rx="5" fill="#f4f4f5" stroke="#e5e7eb" stroke-width="1"/>',
+        ]
+        for idx, line in enumerate(t["code_lines"]):
+            s.append(mono_txt(72, 484 + idx * 26, line, 8.1, "#171717"))
+
+        # --- Zone 2 Nodes ---
+        s += [
+            box(394, 286, 368, 80, t["n_vm"], t["n_vm_sub"], focal=True, title_size=15.5, sub_size=9.8),
+            box(394, 400, 368, 78, t["n_facade"], t["n_facade_sub"], title_size=14, sub_size=9.8),
+            box(394, 524, 180, 82, t["n_dry"], t["n_dry_sub"], title_size=12.8, sub_size=9.6),
+            box(582, 524, 180, 82, t["n_pol"], t["n_pol_sub"], title_size=12.8, sub_size=9.6),
+        ]
+
+        # --- Zone 3 Nodes ---
+        s.append(box(846, 294, 302, 96, t["n_off"], t["n_off_sub"], title_size=14, sub_size=10))
+        # Live Revit focal box (3 lines for clarity)
+        s += [
+            '<rect x="846" y="492" width="302" height="134" rx="6" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
+            txt(997, 534, t["n_live"], 15.5, "middle", "#171717", 600),
+            txt(997, 560, t["n_live_sub"], 10.8, "middle", "#171717", 600),
+            txt(997, 584, t["n_live_sub2"], 10.0, "middle", "#5b616a", 400),
+        ]
+
+        # Footer legend
+        s += [
+            '<line x1="32" y1="764" x2="1168" y2="764" stroke="#e5e7eb" stroke-width="1"/>',
+            '<path d="M 32,792 H 68" stroke="#171717" stroke-width="1.6"/>',
+            arrow_head(72, 792, "right", "#171717"),
+            txt(84, 796, t["leg_solid"], 11.5, "start", "#5b616a", 400),
+            f'<path d="{dash_seg(330, 792, 368, 792)}" fill="none" stroke="#5b616a" stroke-width="1.4"/>',
+            txt(380, 796, t["leg_dashed"], 11.5, "start", "#5b616a", 400),
+            '<rect x="740" y="782" width="28" height="18" rx="4" fill="#f4f4f5" stroke="#171717" stroke-width="2"/>',
+            txt(780, 796, t["leg_focal"], 11.5, "start", "#5b616a", 400),
+            "</svg>",
+        ]
+
+        image = "\n".join(s)
+        (OUT / f"{slug}.svg").write_text('<?xml version="1.0" encoding="UTF-8"?>\n' + image + "\n", encoding="utf-8")
+        (OUT / f"{slug}.html").write_text(wrap_html(lang, t["title"], image, W), encoding="utf-8")
+        print(f"generated {slug}.svg")
 
 
 if __name__ == "__main__":
