@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" role="img">
+<rect width="1200" height="900" fill="#ffffff"/>
+<text x="40" y="62" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="30" font-weight="700" fill="#171717">Не сломает ли ИИ модель и что на выходе</text>
+<text x="40" y="92" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15" font-weight="400" fill="#5b616a">4 вещи, которые реально важны BIM-инженеру, ГАПу и ГИПу в работе</text>
+<rect x="800" y="36" width="360" height="36" rx="18" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>
+<text x="980" y="59" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#171717">Черновик · 1 Ctrl+Z · Кнопка «Только чтение»</text>
+<rect x="40" y="126" width="544" height="274" rx="12" fill="#f4f4f5" stroke="#171717" stroke-width="2.0"/>
+<text x="68" y="174" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#171717">1. Сначала черновик, потом 1 Ctrl+Z</text>
+<line x1="68" y1="194" x2="556" y2="194" stroke="#d1d5db" stroke-width="1"/>
+<text x="68" y="234" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Перед правкой ИИ прогоняет действие «понарошку»</text>
+<text x="68" y="272" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">и сразу откатывает его внутри Revit.</text>
+<text x="68" y="310" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Показывает список: «поменяю 38 дверей на 2 этаже».</text>
+<text x="68" y="348" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">После твоего «Ок» применяет всё одним шагом Ctrl+Z.</text>
+<rect x="616" y="126" width="544" height="274" rx="12" fill="#f4f4f5" stroke="#171717" stroke-width="2.0"/>
+<text x="644" y="174" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#171717">2. Модель и компьютер под замком</text>
+<line x1="644" y1="194" x2="1132" y2="194" stroke="#d1d5db" stroke-width="1"/>
+<text x="644" y="234" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">ИИ физически не может удалять файлы на диске,</text>
+<text x="644" y="272" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">запускать чужие программы или лезть в интернет.</text>
+<text x="644" y="310" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Не может случайно сохранить или закрыть проект.</text>
+<text x="644" y="348" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">На ленте Revit есть кнопка «Только чтение» в 1 клик.</text>
+<rect x="40" y="424" width="544" height="274" rx="12" fill="#ffffff" stroke="#737373" stroke-width="1.2"/>
+<text x="68" y="472" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#171717">3. Понятные скрины для коллег</text>
+<line x1="68" y1="492" x2="556" y2="492" stroke="#d1d5db" stroke-width="1"/>
+<text x="68" y="532" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Вместо простыней из ID сам приближает нужное место,</text>
+<text x="68" y="570" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">приглушает фон и подсвечивает проблемные элементы.</text>
+<text x="68" y="608" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Ставит номера #1, #2, #3 и рисует легенду внизу кадра.</text>
+<text x="68" y="646" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Картинку можно сразу отправлять архитектору или ГИПу.</text>
+<rect x="616" y="424" width="544" height="274" rx="12" fill="#ffffff" stroke="#737373" stroke-width="1.2"/>
+<text x="644" y="472" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#171717">4. Проверка без Revit, сравнение и Excel</text>
+<line x1="644" y1="492" x2="1132" y2="492" stroke="#d1d5db" stroke-width="1"/>
+<text x="644" y="532" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Читает .rvt и выгружает IFC даже с закрытым Revit.</text>
+<text x="644" y="570" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Сравнивает модель подрядчика «вчера vs сегодня»:</text>
+<text x="644" y="608" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">что добавили, что удалили, где поменялись параметры.</text>
+<text x="644" y="646" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="400" fill="#374151">Собирает готовый Excel-реестр замечаний с фильтрами.</text>
+<rect x="40" y="726" width="1120" height="88" rx="12" fill="#171717"/>
+<text x="600" y="764" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="17.5" font-weight="700" fill="#ffffff">Установка за 1 минуту: один обычный установщик Windows (MSI) под Revit 2021-2027</text>
+<text x="600" y="792" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#d1d5db">Без Python, без Node.js, без ручных правок конфигов · работает локально · 0 телеметрии</text>
+<line x1="40" y1="844" x2="1160" y2="844" stroke="#e5e7eb" stroke-width="1"/>
+<text x="40" y="874" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#737373">@bimdevopen · Revit Bridge v1.1 · безопасность и результат</text>
+<text x="1160" y="874" text-anchor="end" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#737373">3 / 3</text>
+</svg>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" role="img">
+<rect width="1200" height="900" fill="#ffffff"/>
+<text x="40" y="62" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="30" font-weight="700" fill="#171717">Code Mode: почему он не тупит</text>
+<text x="40" y="92" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15" font-weight="400" fill="#5b616a">Главная разница между обычным ИИ-плагином для Revit и моим мостом</text>
+<rect x="850" y="36" width="310" height="36" rx="18" fill="#f4f4f5" stroke="#d1d5db" stroke-width="1"/>
+<text x="1005" y="59" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#171717">В 3-5 раз меньше расход лимитов ИИ</text>
+<rect x="40" y="126" width="1120" height="224" rx="12" fill="#fafafa" stroke="#9ca3af" stroke-width="1.4" stroke-dasharray="6 5"/>
+<text x="68" y="164" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#5b616a">Обычный ИИ-плагин для Revit (50-80 отдельных команд)</text>
+<rect x="68" y="186" width="236" height="84" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="186" y="220" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#5b616a">50+ команд в чате</text>
+<text x="186" y="246" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="400" fill="#737373">ИИ читает длинную инструкцию</text>
+<path d="M 304,228 H 333" stroke="#9ca3af" stroke-width="1.5"/><polygon points="327,223 336,228 327,233" fill="#9ca3af"/>
+<rect x="336" y="186" width="236" height="84" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="454" y="220" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#5b616a">Запрос #1: дай стены</text>
+<text x="454" y="246" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="400" fill="#737373">Revit шлёт сырой список</text>
+<path d="M 572,228 H 601" stroke="#9ca3af" stroke-width="1.5"/><polygon points="595,223 604,228 595,233" fill="#9ca3af"/>
+<rect x="604" y="186" width="236" height="84" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="722" y="220" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#5b616a">2 000 стен в чат ИИ</text>
+<text x="722" y="246" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="400" fill="#737373">Память чата забита мусором</text>
+<path d="M 840,228 H 869" stroke="#9ca3af" stroke-width="1.5"/><polygon points="863,223 872,228 863,233" fill="#9ca3af"/>
+<rect x="872" y="186" width="236" height="84" rx="8" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="990" y="220" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#5b616a">Запросы #2 ... #15</text>
+<text x="990" y="246" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12" font-weight="400" fill="#737373">ИИ путается и теряет нить</text>
+<text x="68" y="316" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#737373">Итог: ИИ бегает туда-сюда 15 раз и сжигает дневной лимит сообщений на одной задаче.</text>
+<rect x="40" y="376" width="1120" height="236" rx="12" fill="#f4f4f5" stroke="#171717" stroke-width="2.2"/>
+<text x="68" y="414" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="18.5" font-weight="700" fill="#171717">Revit Bridge: Code Mode (как работает мой мост)</text>
+<rect x="68" y="438" width="236" height="88" rx="8" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+<text x="186" y="474" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.8" font-weight="700" fill="#171717">Короткая шпаргалка</text>
+<text x="186" y="500" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12.2" font-weight="400" fill="#5b616a">Только нужные действия</text>
+<path d="M 304,482 H 333" stroke="#171717" stroke-width="1.8"/><polygon points="327,477 336,482 327,487" fill="#171717"/>
+<rect x="336" y="438" width="236" height="88" rx="8" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+<text x="454" y="474" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.8" font-weight="700" fill="#171717">ИИ пишет мини-скрипт</text>
+<text x="454" y="500" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12.2" font-weight="400" fill="#5b616a">1 раз вместо 15 вопросов</text>
+<path d="M 572,482 H 601" stroke="#171717" stroke-width="1.8"/><polygon points="595,477 604,482 595,487" fill="#171717"/>
+<rect x="604" y="438" width="236" height="88" rx="8" fill="#171717" stroke="#171717" stroke-width="1.5"/>
+<text x="722" y="474" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.8" font-weight="700" fill="#ffffff">Твой ПК сам считает</text>
+<text x="722" y="500" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12.2" font-weight="400" fill="#d1d5db">Фильтр 2 000 эл. за 1 мс</text>
+<path d="M 840,482 H 869" stroke="#171717" stroke-width="1.8"/><polygon points="863,477 872,482 863,487" fill="#171717"/>
+<rect x="872" y="438" width="236" height="88" rx="8" fill="#ffffff" stroke="#171717" stroke-width="1.5"/>
+<text x="990" y="474" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.8" font-weight="700" fill="#171717">Готовый сжатый ответ</text>
+<text x="990" y="500" text-anchor="middle" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12.2" font-weight="400" fill="#5b616a">«Нашёл 14 ошибок на 3 эт.»</text>
+<text x="68" y="574" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14.8" font-weight="600" fill="#171717">Итог: сырые данные остаются у тебя на ПК. В чат ИИ возвращается только суть, без лишней воды.</text>
+<rect x="40" y="642" width="352" height="174" rx="10" fill="#ffffff" stroke="#737373" stroke-width="1.2"/>
+<text x="64" y="682" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="17.5" font-weight="700" fill="#171717">Экономит подписку ИИ</text>
+<text x="64" y="718" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">На 70% меньше служебного текста.</text>
+<text x="64" y="744" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">Лимитов Claude / Cursor хватает</text>
+<text x="64" y="770" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">на реальный рабочий день.</text>
+<rect x="424" y="642" width="352" height="174" rx="10" fill="#ffffff" stroke="#737373" stroke-width="1.2"/>
+<text x="448" y="682" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="17.5" font-weight="700" fill="#171717">Тянет крупные модели</text>
+<text x="448" y="718" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">Считает и фильтрует на твоём ПК</text>
+<text x="448" y="744" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">мгновенно, не перегружая память</text>
+<text x="448" y="770" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">чата и не вешая окно Revit.</text>
+<rect x="808" y="642" width="352" height="174" rx="10" fill="#ffffff" stroke="#737373" stroke-width="1.2"/>
+<text x="832" y="682" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="17.5" font-weight="700" fill="#171717">Понимает 3D в мм</text>
+<text x="832" y="718" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">Видит этажи, оси, комнаты и сам</text>
+<text x="832" y="744" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">делает понятные скрины вида</text>
+<text x="832" y="770" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.8" font-weight="400" fill="#5b616a">с номерами #1, #2, #3.</text>
+<line x1="40" y1="844" x2="1160" y2="844" stroke="#e5e7eb" stroke-width="1"/>
+<text x="40" y="874" text-anchor="start" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="400" fill="#737373">@bimdevopen · Revit Bridge v1.1 · Code Mode 2.0</text>
+<text x="1160" y="874" text-anchor="end" font-family="Arial, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#737373">2 / 3</text>
+</svg>
