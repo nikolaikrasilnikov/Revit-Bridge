@@ -3,7 +3,7 @@
 [English](README.md) · [Русский](README.ru.md) · [Роадмап и исследования](ROADMAP.md) · [История изменений](CHANGELOG.md) · [Сторонние компоненты](THIRD_PARTY.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-171717.svg)](RELEASE_NOTES.md)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-171717.svg)](https://github.com/nikolaikrasilnikov/Revit-Bridge/releases/tag/v1.1.0)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2025--11--25-blue.svg)](docs/ARCHITECTURE.md)
 [![MCP Core](https://img.shields.io/badge/MCP%20Core-Rust%20%2B%20QuickJS%20%2B%20rvt--rs-orange.svg)](docs/BENCHMARK.md)
 [![Revit](https://img.shields.io/badge/Autodesk%20Revit-2021--2027-informational.svg)](bridge/RevitWorkspaceBridge.csproj)
@@ -23,6 +23,7 @@
 - **Opt-In Streamable HTTP + Bearer Auth:** `revit-bridge serve --http 127.0.0.1:8787 [--token <secret>]` с constant-time проверкой токена и защитой `Origin` от DNS-rebinding (по умолчанию остаётся чистый локальный `stdio` без открытых портов).
 - **MCP Elicitation (`2025-11-25`) поверх `confirmToken`:** автоопределение `clientCapabilities.elicitation` при `initialize` и передача нативной схемы подтверждения рядом с одноразовым SHA-256 `confirmToken`.
 - **Ручная проверка обновлений:** `revit-bridge check-update` и `revit-bridge doctor --check-update` (никогда не ходит в сеть в фоне при работе MCP — 0 телеметрии сохраняется).
+- **Безопасное фоновое открытие (`background: true`, `minimized: true`, `worksets: "close_all"`, `openDialogPolicy: "auto"`):** запускает Revit свёрнутым без перехвата фокуса, открывает модели без UI/VRAM-нагрузки, выставляет `IgnoreExtensibleStorageSchemaConflict = true`, безопасно пропускает allowlist некритичных окон при открытии/апгрейде (никогда не закрывая ошибки и неизвестные диалоги) и возвращает `openDiagnostics`.
 
 ---
 
@@ -108,7 +109,7 @@
 
 ## Установка (единый MSI без зависимостей)
 
-Скачайте установщик из [GitHub Releases](../../releases) (внутри `revit-bridge.exe` + собранные аддины под **Revit 2021–2027**):
+Скачайте установщик из [GitHub Releases](https://github.com/nikolaikrasilnikov/Revit-Bridge/releases/latest) (внутри `revit-bridge.exe` + собранные аддины под **Revit 2021–2027**):
 
 - **Для одного пользователя (`PerUser`, без прав администратора):**
   Запустите `RevitBridge-v1.1.0-x64-PerUser.msi` — ставится в `%LocalAppData%\RevitBridge`, добавляет `revit-bridge` в User `PATH` и регистрирует `.addin` в `%AppData%\Autodesk\Revit\Addins\<год>`.
@@ -192,7 +193,7 @@ return { version: info.revitVersion, issuesFound: missingTypes.rowCount };
 cargo test --workspace
 cargo build --release --bin revit-bridge
 
-# 2. Тесты C# Roslyn Security Sandbox (27/27)
+# 2. Тесты C# Roslyn Security Sandbox и OpenDialogPolicy (34/34)
 dotnet run --project tests\roslyn-sandbox\RoslynSandboxTests.csproj -c Release
 
 # 3. Сборка всех 7 аддинов (2021-2027) и обоих MSI (PerUser + PerMachine)

@@ -3,7 +3,7 @@
 [English](README.md) · [Русский](README.ru.md) · [Roadmap & Research](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Third-Party Notices](THIRD_PARTY.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-171717.svg)](RELEASE_NOTES.md)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-171717.svg)](https://github.com/nikolaikrasilnikov/Revit-Bridge/releases/tag/v1.1.0)
 [![MCP Protocol](https://img.shields.io/badge/MCP-2025--11--25-blue.svg)](docs/ARCHITECTURE.md)
 [![MCP Core](https://img.shields.io/badge/MCP%20Core-Rust%20%2B%20QuickJS%20%2B%20rvt--rs-orange.svg)](docs/BENCHMARK.md)
 [![Revit](https://img.shields.io/badge/Autodesk%20Revit-2021--2027-informational.svg)](bridge/RevitWorkspaceBridge.csproj)
@@ -23,6 +23,7 @@ Connect AI coding agents to Autodesk Revit (**2021–2027**: `net48` / `net8.0-w
 - **Opt-In Streamable HTTP + Bearer Auth:** `revit-bridge serve --http 127.0.0.1:8787 [--token <secret>]` with constant-time Bearer validation and anti-DNS-rebinding `Origin` check (local `stdio` with zero listening ports remains the default).
 - **MCP Elicitation (`2025-11-25`) Progressive Enhancement:** detects `clientCapabilities.elicitation` on `initialize` and emits structured confirmation schemas alongside single-use SHA-256 `confirmToken`.
 - **Manual Opt-In Update Check:** `revit-bridge check-update` and `revit-bridge doctor --check-update` (never runs in background during `serve` — 0 telemetry preserved).
+- **Safe Unattended Open (`background: true`, `minimized: true`, `worksets: "close_all"`, `openDialogPolicy: "auto"`):** launches Revit minimized without stealing focus, opens models headless without UI/VRAM overhead, sets `IgnoreExtensibleStorageSchemaConflict = true`, automatically dismisses allowlisted non-destructive open/upgrade warnings while never auto-dismissing errors or unknown dialogs, and returns structured `openDiagnostics`.
 
 ---
 
@@ -108,7 +109,7 @@ We built working prototypes across all three stacks (Node.js 24, .NET 8 + Jint, 
 
 ## Install (Single MSI — Zero Dependencies)
 
-Download the MSI from [GitHub Releases](../../releases) (bundles `revit-bridge.exe` + compiled add-ins for **Revit 2021–2027**):
+Download the MSI from [GitHub Releases](https://github.com/nikolaikrasilnikov/Revit-Bridge/releases/latest) (bundles `revit-bridge.exe` + compiled add-ins for **Revit 2021–2027**):
 
 - **Individual Workstation (`PerUser`, no admin required):**
   Run `RevitBridge-v1.1.0-x64-PerUser.msi` — installs to `%LocalAppData%\RevitBridge`, adds `revit-bridge` to User `PATH`, and registers manifests in `%AppData%\Autodesk\Revit\Addins\<year>`.
@@ -192,7 +193,7 @@ Requirements: Windows x64, Rust 1.85+ (MSVC Build Tools), .NET 8 & .NET 10 SDKs,
 cargo test --workspace
 cargo build --release --bin revit-bridge
 
-# 2. C# Roslyn Security Sandbox tests (27/27)
+# 2. C# Roslyn Security Sandbox & OpenDialogPolicy tests (34/34)
 dotnet run --project tests\roslyn-sandbox\RoslynSandboxTests.csproj -c Release
 
 # 3. Build Revit add-ins (2021-2027) & both PerUser / PerMachine MSIs
